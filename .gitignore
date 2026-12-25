@@ -10,6 +10,7 @@ __pycache__/
 
 # Modèles entraînés et bases locales
 *.joblib
+!modeles/modele_fraude.joblib
 *.pkl
 *.db
 *.sqlite3

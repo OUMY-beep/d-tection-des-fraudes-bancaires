@@ -1,0 +1,140 @@
+{
+  "date": "2026-12-25T09:55:01+00:00",
+  "modele_retenu": "Régression logistique",
+  "decoupage": {
+    "train": {
+      "steps": [
+        1,
+        323
+      ],
+      "transactions": 1951895,
+      "fraudes": 3643,
+      "taux_fraude": 0.001866391378634609
+    },
+    "validation": {
+      "steps": [
+        324,
+        377
+      ],
+      "transactions": 410437,
+      "fraudes": 560,
+      "taux_fraude": 0.0013643994084353993
+    },
+    "test": {
+      "steps": [
+        378,
+        743
+      ],
+      "transactions": 408077,
+      "fraudes": 4010,
+      "taux_fraude": 0.009826576847016617
+    }
+  },
+  "modeles": {
+    "Régression logistique": {
+      "seuil": 0.0037694161529552082,
+      "validation": {
+        "precision": 1.0,
+        "rappel": 1.0,
+        "f1": 1.0,
+        "vrais_positifs": 560,
+        "faux_positifs": 0,
+        "faux_negatifs": 0,
+        "vrais_negatifs": 409877,
+        "auc_pr": 1.0
+      },
+      "test": {
+        "precision": 1.0,
+        "rappel": 0.985785536159601,
+        "f1": 0.9928418937586336,
+        "vrais_positifs": 3953,
+        "faux_positifs": 0,
+        "faux_negatifs": 57,
+        "vrais_negatifs": 404067,
+        "auc_pr": 0.9967874523653775
+      },
+      "scenarios_injectes": {
+        "compte_mule": {
+          "fraudes": 80,
+          "detectees": 10
+        },
+        "compte_vide": {
+          "fraudes": 20,
+          "detectees": 20
+        },
+        "fractionnement": {
+          "fraudes": 80,
+          "detectees": 0
+        },
+        "montant_inhabituel": {
+          "fraudes": 10,
+          "detectees": 0
+        }
+      }
+    },
+    "XGBoost": {
+      "seuil": 0.30228880047798157,
+      "validation": {
+        "precision": 1.0,
+        "rappel": 1.0,
+        "f1": 1.0,
+        "vrais_positifs": 560,
+        "faux_positifs": 0,
+        "faux_negatifs": 0,
+        "vrais_negatifs": 409877,
+        "auc_pr": 1.0
+      },
+      "test": {
+        "precision": 1.0,
+        "rappel": 0.9965087281795512,
+        "f1": 0.9982513115163627,
+        "vrais_positifs": 3996,
+        "faux_positifs": 0,
+        "faux_negatifs": 14,
+        "vrais_negatifs": 404067,
+        "auc_pr": 0.9985182613248041
+      },
+      "scenarios_injectes": {
+        "compte_mule": {
+          "fraudes": 80,
+          "detectees": 10
+        },
+        "compte_vide": {
+          "fraudes": 20,
+          "detectees": 20
+        },
+        "fractionnement": {
+          "fraudes": 80,
+          "detectees": 0
+        },
+        "montant_inhabituel": {
+          "fraudes": 10,
+          "detectees": 0
+        }
+      }
+    }
+  },
+  "regle_montant_egal_solde": {
+    "test": {
+      "precision": 1.0,
+      "rappel": 0.971571072319202,
+      "f1": 0.9855805717176828,
+      "vrais_positifs": 3896,
+      "faux_positifs": 0,
+      "faux_negatifs": 114,
+      "vrais_negatifs": 404067
+    }
+  },
+  "xgboost_sans_solde_emetteur": {
+    "test": {
+      "precision": 0.9811046511627907,
+      "rappel": 0.16832917705735662,
+      "f1": 0.28735632183908044,
+      "vrais_positifs": 675,
+      "faux_positifs": 13,
+      "faux_negatifs": 3335,
+      "vrais_negatifs": 404054,
+      "auc_pr": 0.4341998074802996
+    }
+  }
+}

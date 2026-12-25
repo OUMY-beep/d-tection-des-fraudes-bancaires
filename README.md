@@ -63,3 +63,30 @@ python -m unittest discover tests                # tests
 - **Double import :** un fichier au contenu identique est refusé.
 - **Scénario 1 (compte vidé) :** un `TRANSFER` de tout le solde suivi, dans les 2 heures, d'un
   `CASH_OUT` du même montant par le destinataire. La recherche n'utilise pas l'étiquette de fraude.
+
+## Modèles de détection
+
+```powershell
+python entrainer_modeles.py   # environ 1 minute ; nécessite paysim.csv
+```
+
+Produit `modeles/modele_fraude.joblib` (modèle, seuil, variables), `modeles/metriques.json` et
+`graphiques/06_resultats_modeles.png`. Ne charger que des fichiers `.joblib` de confiance : leur
+ouverture peut exécuter du code.
+
+- **Variables** (`variables.py`) : seulement des informations connues avant la transaction. Les
+  nouveaux soldes et l'heure sont exclus.
+- **Découpage chronologique**, sur `TRANSFER` et `CASH_OUT` : entraînement (steps 1-323),
+  validation (324-377), test (378-743).
+- **Seuil et choix du modèle** : fixés sur la validation ; à égalité, le plus simple est retenu.
+
+| Test (4 010 fraudes) | Précision | Rappel | AUC-PR |
+|---|---|---|---|
+| Règle simple : montant = solde | 100 % | 97,2 % | - |
+| Régression logistique (retenue) | 100 % | 98,6 % | 0,997 |
+| XGBoost | 100 % | 99,7 % | 0,999 |
+| XGBoost sans le solde de l'émetteur | 98,1 % | 16,8 % | 0,434 |
+
+**Limite :** dans PaySim, presque toutes les fraudes vident exactement le compte. Les modèles
+apprennent surtout cette règle : ils ne détectent ni le fractionnement ni le montant inhabituel
+parmi les scénarios injectés, et seulement le retrait final du compte mule.
