@@ -47,3 +47,19 @@ python generer_demo.py        # donnees/demo_paysim.csv
 
 Ces scénarios sont artificiels et les fraudes sont surreprésentées : ce fichier sert à la
 démonstration, pas à l'entraînement ni à l'évaluation du modèle.
+
+## Import CSV et scénario 1
+
+```powershell
+python importer_csv.py donnees/demo_paysim.csv   # valide et enregistre dans fraude.db
+python scenario1.py                              # import puis recherche des comptes vidés
+python -m unittest discover tests                # tests
+```
+
+- **Validation :** une ligne invalide est écartée et listée avec sa raison dans `rejets/`. Un
+  fichier sans les colonnes obligatoires est refusé en entier.
+- **Correction :** corriger le rapport de rejets et l'importer seul. Réimporter tout le fichier
+  corrigé enregistrerait les lignes valides une deuxième fois.
+- **Double import :** un fichier au contenu identique est refusé.
+- **Scénario 1 (compte vidé) :** un `TRANSFER` de tout le solde suivi, dans les 2 heures, d'un
+  `CASH_OUT` du même montant par le destinataire. La recherche n'utilise pas l'étiquette de fraude.

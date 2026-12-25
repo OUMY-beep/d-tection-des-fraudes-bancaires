@@ -11,9 +11,19 @@ entity comptes {
   --
   * type : TEXT
 }
+entity imports {
+  * id : INTEGER <<PK>>
+  --
+  * nom_fichier : TEXT
+  * empreinte : TEXT <<UNIQUE>>
+  * date_import : TEXT
+  * lignes_valides : INTEGER
+  * lignes_rejetees : INTEGER
+}
 entity transactions {
   * id : INTEGER <<PK>>
   --
+  import_id : INTEGER <<FK>>
   * step : INTEGER
   * type : TEXT
   * montant : NUMERIC
@@ -69,6 +79,7 @@ entity utilisateurs {
 }
 comptes ||--o{ transactions : compte_orig
 comptes ||--o{ transactions : compte_dest
+imports |o--o{ transactions
 transactions ||--o{ predictions
 modeles ||--o{ predictions
 predictions ||--o| alertes

@@ -17,9 +17,20 @@ CREATE TABLE comptes (
     type   TEXT NOT NULL CHECK (type IN ('CLIENT', 'MARCHAND'))
 );
 
+-- Un enregistrement par fichier CSV importé ; l'empreinte empêche un double import.
+CREATE TABLE imports (
+    id              INTEGER PRIMARY KEY,
+    nom_fichier     TEXT    NOT NULL,
+    empreinte       TEXT    NOT NULL UNIQUE,  -- SHA-256 du contenu
+    date_import     TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    lignes_valides  INTEGER NOT NULL DEFAULT 0 CHECK (lignes_valides >= 0),
+    lignes_rejetees INTEGER NOT NULL DEFAULT 0 CHECK (lignes_rejetees >= 0)
+);
+
 -- Les soldes sont des instantanés avant/après chaque transaction (PaySim).
 CREATE TABLE transactions (
     id                 INTEGER PRIMARY KEY,
+    import_id          INTEGER REFERENCES imports (id),  -- NULL si saisie manuelle
     step               INTEGER NOT NULL CHECK (step >= 1),  -- 1 step = 1 heure
     type               TEXT    NOT NULL CHECK (type IN
                            ('CASH_IN', 'CASH_OUT', 'DEBIT', 'PAYMENT', 'TRANSFER')),
