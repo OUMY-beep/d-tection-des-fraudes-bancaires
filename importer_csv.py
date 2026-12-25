@@ -34,6 +34,10 @@ class ImportRefuse(Exception):
     """Le fichier entier est refusé : rien n'est enregistré."""
 
 
+class DejaImporte(ImportRefuse):
+    """Un fichier au contenu identique est déjà dans la base."""
+
+
 @dataclass
 class Resultat:
     import_id: int
@@ -140,7 +144,7 @@ def importer(conn, fichier, dossier_rejets=REJETS):
         "SELECT id, date_import FROM imports WHERE empreinte = ?", (empreinte,)
     ).fetchone()
     if deja:
-        raise ImportRefuse(f"fichier déjà importé (import n° {deja[0]}, {deja[1]} UTC)")
+        raise DejaImporte(f"fichier déjà importé (import n° {deja[0]}, {deja[1]} UTC)")
 
     rapport = Path(dossier_rejets) / f"{fichier.stem}_{empreinte[:8]}_rejets.csv"
     sortie = None

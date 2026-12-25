@@ -112,6 +112,16 @@ que les règles fonctionnent, pas leur performance réelle : les seuils ont ét�
 connaissant les scénarios. Sur le premier million de lignes de PaySim, les détecteurs ne signalent
 rien, ni fausse alerte ni fraude : les comptes y sont presque tous utilisés une seule fois.
 
+## Détection en une commande
+
+```powershell
+python detecter.py donnees/demo_paysim.csv
+```
+
+Valide et importe le CSV, applique le modèle et les 5 règles, puis crée les alertes motivées dans
+`fraude.db`. Chaque motif donne les faits : comptes, montants et délais pour une règle, principales
+raisons de la décision pour le modèle. Relancer la commande ne duplique rien.
+
 ## Score, alertes et historique
 
 ```powershell

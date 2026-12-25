@@ -15,7 +15,7 @@ def main():
     conn = ouvrir_base(":memory:")
     print(f"Import : {importer(conn, DEMO).valides} transactions")
     b = analyser(conn)
-    print(f"Analyse : {b.predictions} transactions notées, {b.creees} alertes créées")
+    print(f"Analyse : {b.predictions} transactions notées, {len(b.creees)} alertes créées")
     analyste = conn.execute(
         """INSERT INTO utilisateurs (nom, email, mot_de_passe_hash, role)
            VALUES ('Analyste démo', 'demo@exemple.invalid', '!', 'ANALYSTE')""").lastrowid
@@ -34,7 +34,7 @@ def main():
         afficher_historique(historique(conn, alerte))
 
     b = analyser(conn)
-    print(f"\nNouvelle analyse : {b.creees} alerte créée, les cas connus ne sont pas répétés")
+    print(f"\nNouvelle analyse : {len(b.creees)} alerte créée, les cas connus ne sont pas répétés")
     conn.close()
 
 

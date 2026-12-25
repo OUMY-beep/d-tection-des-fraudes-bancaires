@@ -12,7 +12,7 @@ probabilité de fraude.
 import argparse
 import json
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import joblib
@@ -21,6 +21,7 @@ import pandas as pd
 from detecteurs import analyser as appliquer_regles
 from detecteurs import lire_operations
 from importer_csv import BASE, RACINE, ouvrir_base
+from motifs import motiver
 from variables import TYPES_CONCERNES, calculer_variables
 
 MODELE = RACINE / "modeles" / "modele_fraude.joblib"
@@ -38,8 +39,8 @@ class ActionRefusee(Exception):
 @dataclass
 class Bilan:
     predictions: int = 0
-    creees: int = 0
-    mises_a_jour: int = 0
+    creees: list = field(default_factory=list)  # numéros des alertes
+    mises_a_jour: list = field(default_factory=list)
 
 
 def calculer_score(type_alerte, probabilite, seuil):
@@ -128,7 +129,7 @@ def signaler(conn, bilan, type_, compte, step, transactions, explication, score)
                      (step, score, explication, ouverte))
         lier(conn, ouverte, transactions)
         journaliser(conn, ouverte, "MISE_A_JOUR", score, commentaire=explication)
-        bilan.mises_a_jour += 1
+        bilan.mises_a_jour.append(ouverte)
         return
     # Nouveau cas, ou suite d'un cas déjà traité : la décision passée n'est pas modifiée.
     alerte_id = conn.execute(
@@ -136,7 +137,7 @@ def signaler(conn, bilan, type_, compte, step, transactions, explication, score)
         (type_, compte, step, score, explication)).lastrowid
     lier(conn, alerte_id, transactions)
     journaliser(conn, alerte_id, "CREATION", score, commentaire=explication)
-    bilan.creees += 1
+    bilan.creees.append(alerte_id)
 
 
 def analyser(conn, chemin_modele=MODELE):
@@ -156,18 +157,25 @@ def analyser(conn, chemin_modele=MODELE):
                     f"""SELECT MAX(probabilite) FROM predictions
                         WHERE modele_id = ? AND transaction_id IN ({marques})""",
                     (modele_id, *d.transactions)).fetchone()[0]
-                signaler(conn, bilan, type_, d.compte, d.step, d.transactions, d.explication,
+                explication = d.explication
+                if proba is not None and proba >= m["seuil"]:
+                    explication += " ; signalé aussi par le modèle"
+                signaler(conn, bilan, type_, d.compte, d.step, d.transactions, explication,
                          calculer_score(type_, proba, m["seuil"]))
         # Fraudes prédites qu'aucune alerte ne couvre.
-        for t, compte, step, proba in conn.execute(
-                """SELECT t.id, t.compte_orig, t.step, p.probabilite
-                   FROM predictions AS p JOIN transactions AS t ON t.id = p.transaction_id
-                   WHERE p.modele_id = ? AND p.fraude_predite = 1 AND NOT EXISTS (
-                       SELECT 1 FROM alerte_transactions AS l WHERE l.transaction_id = t.id)
-                   ORDER BY t.step, t.id""", (modele_id,)).fetchall():
-            signaler(conn, bilan, "modele", compte, step, [t],
-                     f"signalée par le modèle (probabilité {proba:.3f})",
-                     calculer_score("modele", proba, m["seuil"]))
+        seules = pd.read_sql_query(
+            """SELECT t.id, t.step, t.compte_orig, p.probabilite, t.type, t.montant AS amount,
+                      t.ancien_solde_orig AS oldbalanceOrg, t.ancien_solde_dest AS oldbalanceDest
+               FROM predictions AS p JOIN transactions AS t ON t.id = p.transaction_id
+               WHERE p.modele_id = ? AND p.fraude_predite = 1 AND NOT EXISTS (
+                   SELECT 1 FROM alerte_transactions AS l WHERE l.transaction_id = t.id)
+               ORDER BY t.step, t.id""", conn, params=[modele_id])
+        if not seules.empty:
+            motifs = motiver(m["modele"], m["variables"], seules)
+            for t, motif in zip(seules.itertuples(), motifs):
+                signaler(conn, bilan, "modele", t.compte_orig, int(t.step), [int(t.id)],
+                         f"modèle : {motif}",
+                         calculer_score("modele", t.probabilite, m["seuil"]))
     return bilan
 
 
@@ -242,8 +250,8 @@ def main():
     try:
         if args.action == "analyser":
             b = analyser(conn)
-            print(f"{b.predictions} transactions notées, {b.creees} alertes créées, "
-                  f"{b.mises_a_jour} mises à jour")
+            print(f"{b.predictions} transactions notées, {len(b.creees)} alertes créées, "
+                  f"{len(b.mises_a_jour)} mises à jour")
         elif args.action == "alertes":
             afficher_alertes(lister_alertes(conn, compte=args.compte, statut=args.statut))
         elif args.action == "historique":

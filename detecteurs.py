@@ -13,6 +13,7 @@ from statistics import median
 from typing import NamedTuple
 
 from importer_csv import BASE, ouvrir_base
+from motifs import nombre
 
 # Réglages (durées en heures : 1 step = 1 heure)
 VIDE_DELAI = 2            # entre le virement et le retrait
@@ -78,7 +79,7 @@ def compte_vide(g):
             for r in g.sorties_apres(v.dest, v, v.step + VIDE_DELAI):
                 if r.type == "CASH_OUT" and r.montant >= VIDE_PART_RETIREE * v.montant:
                     yield Detection("compte_vide", v.orig, r.step, (v.id, r.id),
-                                    f"solde de {v.montant:,.0f} viré puis retiré en "
+                                    f"solde de {nombre(v.montant)} viré puis retiré en "
                                     f"{r.step - v.step} h par {v.dest}")
                     break
 
@@ -103,8 +104,8 @@ def fractionnement(g):
             if total >= FRACTION_PLAFOND:
                 yield Detection("fractionnement", compte,
                                 max(o.step for o in groupe.values()), tuple(groupe),
-                                f"{len(groupe)} virements sous {FRACTION_PLAFOND:,} vers "
-                                f"{dest}, total {total:,.0f}")
+                                f"{len(groupe)} virements sous {nombre(FRACTION_PLAFOND)} vers "
+                                f"{dest}, total {nombre(total)}")
 
 
 def compte_mule(g):
@@ -125,8 +126,9 @@ def compte_mule(g):
             if sorti >= MULE_PART_SORTIE * total:
                 yield Detection("compte_mule", compte, s.step,
                                 tuple(o.id for o in (*recues, *sorties)),
-                                f"{len(emetteurs)} émetteurs, {total:,.0f} reçus, "
-                                f"{sorti:,.0f} ressortis")
+                                f"{nombre(total)} reçus de {len(emetteurs)} émetteurs en "
+                                f"{recues[-1].step - recues[0].step} h, "
+                                f"{nombre(sorti)} ressortis")
                 debut = bisect_left(entrees, s)
 
 
@@ -140,7 +142,8 @@ def montant_inhabituel(g):
             habituel = median(o.montant for o in sorties[max(0, i - 50):i])
             if op.montant > INHABITUEL_FACTEUR * habituel:
                 yield Detection("montant_inhabituel", compte, op.step, (op.id,),
-                                f"{op.montant:,.0f} contre {habituel:,.0f} d'habitude")
+                                f"{nombre(op.montant)} contre {nombre(habituel)} d'habitude "
+                                "(médiane du compte)")
 
 
 def circuit(g):
@@ -172,7 +175,9 @@ def circuit(g):
                 vus.update(o.id for o in chemin)
                 yield Detection("circuit", compte, chemin[-1].step,
                                 tuple(o.id for o in chemin),
-                                " > ".join([*(o.orig for o in chemin), compte]))
+                                f"{nombre(op.montant)} partis, {nombre(chemin[-1].montant)} "
+                                f"revenus en {chemin[-1].step - op.step} h : "
+                                + " > ".join([*(o.orig for o in chemin), compte]))
 
 
 DETECTEURS = [compte_vide, fractionnement, compte_mule, montant_inhabituel, circuit]

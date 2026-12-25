@@ -49,21 +49,21 @@ class TestScore(unittest.TestCase):
 class TestAlertes(Base):
     def test_relance_puis_mise_a_jour(self):
         self.ajouter(*[virement(i) for i in range(1, 6)])
-        self.assertEqual(analyser(self.conn).creees, 1)
+        self.assertEqual(len(analyser(self.conn).creees), 1)
         b = analyser(self.conn)
-        self.assertEqual((b.predictions, b.creees, b.mises_a_jour), (0, 0, 0))
+        self.assertEqual((b.predictions, len(b.creees), len(b.mises_a_jour)), (0, 0, 0))
         self.ajouter(virement(6))
         b = analyser(self.conn)
-        self.assertEqual((b.predictions, b.creees, b.mises_a_jour), (1, 0, 1))
+        self.assertEqual((b.predictions, len(b.creees), len(b.mises_a_jour)), (1, 0, 1))
         self.assertEqual(self.evenements(1), ["CREATION", "MISE_A_JOUR"])
 
     def test_suite_d_un_cas_traite(self):
         self.ajouter(*[virement(i) for i in range(1, 6)])
         analyser(self.conn)
         traiter(self.conn, 1, 1, "REJETEE", "ok")
-        self.assertEqual(analyser(self.conn).creees, 0)
+        self.assertEqual(len(analyser(self.conn).creees), 0)
         self.ajouter(virement(6))
-        self.assertEqual(analyser(self.conn).creees, 1)
+        self.assertEqual(len(analyser(self.conn).creees), 1)
         self.assertEqual([a[5] for a in sorted(lister_alertes(self.conn))],
                          ["REJETEE", "NOUVELLE"])
         self.assertEqual(self.evenements(1), ["CREATION", "REJETEE"])
