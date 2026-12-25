@@ -97,8 +97,21 @@ class Injecteur:
         self.operation(step, "TRANSFER", montant, client, self.compte(),
                        "montant_inhabituel", ident)
 
+    def circuit(self, step, ident):
+        """L'argent passe par 3 à 5 comptes et revient au premier, moins une commission."""
+        n = int(self.rng.integers(3, 6))
+        depart = self.compte(self.montant(200_000, 600_000))
+        comptes = [depart, *(self.compte() for _ in range(n - 1)), depart]
+        montant = self.montant(50_000, 150_000)
+        for i in range(n):
+            self.operation(step + i, "TRANSFER", montant, comptes[i], comptes[i + 1],
+                           "circuit", ident)
+            montant = round(montant * self.rng.uniform(0.90, 0.98), 2)
+
     def generer(self):
-        for nom in ["compte_vide", "fractionnement", "compte_mule", "montant_inhabituel"]:
+        # Ajouter tout nouveau scénario à la fin : les précédents restent identiques.
+        for nom in ["compte_vide", "fractionnement", "compte_mule", "montant_inhabituel",
+                    "circuit"]:
             for i in range(1, N_PAR_SCENARIO + 1):
                 # 6 jours d'historique avant, quelques heures de marge après (max 743)
                 getattr(self, nom)(self.rng.integers(150, 738), f"{nom}_{i:02d}")

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-25T09:55:01+00:00",
+  "date": "2026-12-25T09:59:34+00:00",
   "modele_retenu": "Régression logistique",
   "decoupage": {
     "train": {
@@ -54,6 +54,10 @@
         "auc_pr": 0.9967874523653775
       },
       "scenarios_injectes": {
+        "circuit": {
+          "fraudes": 45,
+          "detectees": 0
+        },
         "compte_mule": {
           "fraudes": 80,
           "detectees": 10
@@ -95,6 +99,10 @@
         "auc_pr": 0.9985182613248041
       },
       "scenarios_injectes": {
+        "circuit": {
+          "fraudes": 45,
+          "detectees": 0
+        },
         "compte_mule": {
           "fraudes": 80,
           "detectees": 10

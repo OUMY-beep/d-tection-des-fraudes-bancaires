@@ -34,8 +34,8 @@ python graphiques_paysim.py   # graphiques/*.png
 python generer_demo.py        # donnees/demo_paysim.csv
 ```
 
-`donnees/demo_paysim.csv` contient 5 200 lignes : un échantillon de PaySim (4 900 normales,
-50 fraudes) et 250 lignes simulées. La colonne `scenario` donne l'origine de chaque ligne et
+`donnees/demo_paysim.csv` contient 5 245 lignes : un échantillon de PaySim (4 900 normales,
+50 fraudes) et 295 lignes simulées. La colonne `scenario` donne l'origine de chaque ligne et
 `id_scenario` regroupe les opérations d'un même cas.
 
 | Scénario (10 cas chacun) | Description |
@@ -44,6 +44,7 @@ python generer_demo.py        # donnees/demo_paysim.csv
 | `fractionnement` | Virements de moins de 10 000, rapprochés, vers un même compte |
 | `compte_mule` | Plusieurs victimes alimentent un compte, vidé ensuite |
 | `montant_inhabituel` | Très gros virement après de petits paiements (`historique_normal`) |
+| `circuit` | L'argent passe par 3 à 5 comptes et revient au premier |
 
 Ces scénarios sont artificiels et les fraudes sont surreprésentées : ce fichier sert à la
 démonstration, pas à l'entraînement ni à l'évaluation du modèle.
@@ -88,5 +89,25 @@ ouverture peut exécuter du code.
 | XGBoost sans le solde de l'émetteur | 98,1 % | 16,8 % | 0,434 |
 
 **Limite :** dans PaySim, presque toutes les fraudes vident exactement le compte. Les modèles
-apprennent surtout cette règle : ils ne détectent ni le fractionnement ni le montant inhabituel
-parmi les scénarios injectés, et seulement le retrait final du compte mule.
+apprennent surtout cette règle : ils ne détectent ni le fractionnement, ni le montant
+inhabituel, ni le circuit parmi les scénarios injectés, et seulement le retrait final du compte mule.
+
+## Règles de graphes et temporelles
+
+```powershell
+python importer_csv.py donnees/demo_paysim.csv   # si la base est vide
+python detecteurs.py
+```
+
+| Détecteur | Nature | Règle (réglages en tête de `detecteurs.py`) |
+|---|---|---|
+| `compte_vide` | Temporelle | Solde entier viré, puis au moins 90 % retirés en 2 h par le destinataire |
+| `fractionnement` | Temporelle | Au moins 5 virements de moins de 10 000 vers un même compte en 24 h |
+| `compte_mule` | Graphe (convergence) | Au moins 4 émetteurs en 24 h, puis au moins 80 % des fonds ressortis |
+| `montant_inhabituel` | Temporelle | Plus de 10 fois la médiane du compte (5 opérations passées minimum) |
+| `circuit` | Graphe (cycle) | L'argent revient au départ en 24 h après 3 à 5 virements |
+
+Les 50 cas injectés (10 par scénario) sont retrouvés, sans détection en trop. Ce résultat vérifie
+que les règles fonctionnent, pas leur performance réelle : les seuils ont été choisis en
+connaissant les scénarios. Sur le premier million de lignes de PaySim, les détecteurs ne signalent
+rien, ni fausse alerte ni fraude : les comptes y sont presque tous utilisés une seule fois.
