@@ -26,3 +26,24 @@ python explorer_paysim.py
 | Schéma de la base | `conception/schema_base.puml`, `sql/schema.sql` | `conception/schema_base.png` |
 
 Les fichiers `.puml` se modifient et s'exportent avec [PlantUML](https://plantuml.com).
+
+## Exploration et données de démonstration
+
+```powershell
+python graphiques_paysim.py   # graphiques/*.png
+python generer_demo.py        # donnees/demo_paysim.csv
+```
+
+`donnees/demo_paysim.csv` contient 5 200 lignes : un échantillon de PaySim (4 900 normales,
+50 fraudes) et 250 lignes simulées. La colonne `scenario` donne l'origine de chaque ligne et
+`id_scenario` regroupe les opérations d'un même cas.
+
+| Scénario (10 cas chacun) | Description |
+|---|---|
+| `compte_vide` | Tout le solde est viré puis retiré |
+| `fractionnement` | Virements de moins de 10 000, rapprochés, vers un même compte |
+| `compte_mule` | Plusieurs victimes alimentent un compte, vidé ensuite |
+| `montant_inhabituel` | Très gros virement après de petits paiements (`historique_normal`) |
+
+Ces scénarios sont artificiels et les fraudes sont surreprésentées : ce fichier sert à la
+démonstration, pas à l'entraînement ni à l'évaluation du modèle.

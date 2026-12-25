@@ -6,6 +6,7 @@ __pycache__/
 
 # Données (paysim.csv : ~490 Mo, GitHub refuse les fichiers > 100 Mo)
 *.csv
+!donnees/demo_paysim.csv
 
 # Modèles entraînés et bases locales
 *.joblib
