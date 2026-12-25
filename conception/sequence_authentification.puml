@@ -1,0 +1,25 @@
+@startuml sequence_authentification
+skinparam shadowing false
+autonumber
+title Séquence - S'authentifier
+
+actor "Utilisateur" as U
+boundary "Interface" as I
+control "Service\nauthentification" as S
+database "Base de données" as B
+
+U -> I : saisir email et mot de passe
+I -> S : seConnecter(email, motDePasse)
+activate S
+S -> B : chercher l'utilisateur par email
+B --> S : utilisateur ou aucun résultat
+S -> S : vérifier le compte actif\net le hash du mot de passe
+alt identifiants valides et compte actif
+  S --> I : session ouverte (rôle)
+  I --> U : afficher le tableau de bord
+else identifiants invalides ou compte inactif
+  S --> I : refus
+  I --> U : « Email ou mot de passe incorrect »
+end
+deactivate S
+@enduml

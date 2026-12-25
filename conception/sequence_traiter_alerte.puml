@@ -1,0 +1,35 @@
+@startuml sequence_traiter_alerte
+skinparam shadowing false
+autonumber
+title Séquence - Consulter et traiter une alerte
+
+actor "Analyste" as A
+boundary "Interface" as I
+control "Service\nalertes" as S
+database "Base de données" as B
+
+A -> I : ouvrir la liste des alertes
+I -> S : listerAlertes(NOUVELLE)
+activate S
+S -> B : lire les alertes, prédictions\net transactions associées
+B --> S : alertes
+S --> I : liste des alertes
+deactivate S
+I --> A : afficher les alertes
+
+opt l'analyste traite une alerte
+  A -> I : choisir CONFIRMEE ou REJETEE,\najouter un commentaire
+  I -> S : traiter(alerte, statut, commentaire)
+  activate S
+  S -> B : mettre à jour si le statut est NOUVELLE\n(statut, traitee_par, date_traitement, commentaire)
+  B --> S : nombre de lignes modifiées
+  alt 1 ligne modifiée
+    S --> I : alerte traitée
+    I --> A : afficher la confirmation
+  else 0 ligne modifiée
+    S --> I : alerte déjà traitée
+    I --> A : actualiser la liste
+  end
+  deactivate S
+end
+@enduml

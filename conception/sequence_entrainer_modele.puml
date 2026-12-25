@@ -1,0 +1,45 @@
+@startuml sequence_entrainer_modele
+skinparam shadowing false
+autonumber
+title Séquence - Entraîner, évaluer et activer un modèle
+
+actor "Administrateur" as A
+boundary "Interface" as I
+control "Service\nmodèles" as S
+participant "Modele" as M
+database "Base de données" as B
+
+A -> I : lancer l'entraînement (algorithme, seuil)
+I -> S : entrainer(algorithme, seuil)
+activate S
+S -> B : lire les transactions étiquetées
+B --> S : transactions (fraude_reelle connue)
+S -> S : séparer entraînement / test
+S -> M ** : créer
+S -> M : entrainer(données d'entraînement)
+activate M
+M --> S : modèle entraîné
+deactivate M
+S -> M : predire(données de test)
+activate M
+M --> S : probabilités
+deactivate M
+S -> S : calculer précision, rappel, AUC-PR
+S -> B : enregistrer le modèle (actif = 0)
+S --> I : métriques
+deactivate S
+I --> A : afficher les résultats
+
+opt l'administrateur active le modèle
+  A -> I : activer ce modèle
+  I -> S : activerModele(modele)
+  activate S
+  group transaction SQL
+    S -> B : désactiver l'ancien modèle (actif = 0)
+    S -> B : activer le nouveau modèle (actif = 1)
+  end
+  S --> I : modèle activé
+  deactivate S
+  I --> A : afficher la confirmation
+end
+@enduml

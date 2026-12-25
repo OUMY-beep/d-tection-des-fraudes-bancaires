@@ -1,0 +1,36 @@
+@startuml sequence_soumettre_transaction
+skinparam shadowing false
+autonumber
+title Séquence - Soumettre une transaction et prédire la fraude
+
+actor "Analyste" as A
+boundary "Interface" as I
+control "Service\ndétection" as S
+participant "Modele actif" as M
+database "Base de données" as B
+
+A -> I : saisir la transaction
+I -> S : soumettre(transaction)
+activate S
+S -> S : valider les données
+alt données invalides
+  S --> I : erreurs de validation
+  I --> A : afficher les erreurs
+else données valides
+  S -> B : enregistrer les comptes absents\net la transaction
+  B --> S : transaction_id
+  S -> M : predire(transaction)
+  activate M
+  M --> S : probabilité
+  deactivate M
+  S -> S : fraudePredite = (probabilité >= seuil)
+  S -> B : enregistrer la prédiction
+  B --> S : prediction_id
+  opt fraudePredite = vrai
+    S -> B : créer l'alerte (statut NOUVELLE)
+  end
+  S --> I : prédiction
+  I --> A : afficher la probabilité et le verdict
+end
+deactivate S
+@enduml
