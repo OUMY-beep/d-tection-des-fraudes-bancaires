@@ -1,0 +1,76 @@
+@startuml schema_base
+!pragma layout smetana
+skinparam shadowing false
+skinparam linetype ortho
+hide circle
+hide methods
+title Détection de fraude (PaySim) - Schéma relationnel (sql/schema.sql)
+
+entity comptes {
+  * numero : TEXT <<PK>>
+  --
+  * type : TEXT
+}
+entity transactions {
+  * id : INTEGER <<PK>>
+  --
+  * step : INTEGER
+  * type : TEXT
+  * montant : NUMERIC
+  * compte_orig : TEXT <<FK>>
+  * ancien_solde_orig : NUMERIC
+  * nouveau_solde_orig : NUMERIC
+  * compte_dest : TEXT <<FK>>
+  * ancien_solde_dest : NUMERIC
+  * nouveau_solde_dest : NUMERIC
+  fraude_reelle : INTEGER
+  * signalee_par_regle : INTEGER
+}
+entity modeles {
+  * id : INTEGER <<PK>>
+  --
+  * nom : TEXT
+  * version : TEXT
+  * algorithme : TEXT
+  * seuil : REAL
+  precision_score : REAL
+  rappel : REAL
+  auc_pr : REAL
+  * actif : INTEGER
+  * date_entrainement : TEXT
+}
+entity predictions {
+  * id : INTEGER <<PK>>
+  --
+  * transaction_id : INTEGER <<FK>>
+  * modele_id : INTEGER <<FK>>
+  * probabilite : REAL
+  * fraude_predite : INTEGER
+  * date_prediction : TEXT
+}
+entity alertes {
+  * id : INTEGER <<PK>>
+  --
+  * prediction_id : INTEGER <<FK, UNIQUE>>
+  * statut : TEXT
+  * date_creation : TEXT
+  traitee_par : INTEGER <<FK>>
+  date_traitement : TEXT
+  commentaire : TEXT
+}
+entity utilisateurs {
+  * id : INTEGER <<PK>>
+  --
+  * nom : TEXT
+  * email : TEXT <<UNIQUE>>
+  * mot_de_passe_hash : TEXT
+  * role : TEXT
+  * actif : INTEGER
+}
+comptes ||--o{ transactions : compte_orig
+comptes ||--o{ transactions : compte_dest
+transactions ||--o{ predictions
+modeles ||--o{ predictions
+predictions ||--o| alertes
+utilisateurs |o--o{ alertes : traitee_par
+@enduml

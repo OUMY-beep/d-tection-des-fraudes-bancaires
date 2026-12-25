@@ -1,0 +1,97 @@
+@startuml classes
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+title Détection de fraude (PaySim) - Diagramme de classes
+
+abstract class Utilisateur {
+  - id : int
+  - nom : string
+  - email : string
+  - motDePasseHash : string
+  - actif : bool
+  + seConnecter(motDePasse : string) : bool
+}
+class Analyste {
+  + soumettre(t : Transaction) : Prediction
+  + traiter(a : Alerte, statut : StatutAlerte, commentaire : string)
+}
+class Administrateur {
+  + creerUtilisateur(u : Utilisateur)
+  + activerModele(m : Modele)
+}
+class Compte {
+  - numero : string
+  - type : TypeCompte
+}
+class Transaction {
+  - id : int
+  - step : int
+  - type : TypeTransaction
+  - montant : decimal
+  - ancienSoldeOrig : decimal
+  - nouveauSoldeOrig : decimal
+  - ancienSoldeDest : decimal
+  - nouveauSoldeDest : decimal
+  - fraudeReelle : bool [0..1]
+  - signaleeParRegle : bool
+}
+class Modele {
+  - id : int
+  - nom : string
+  - version : string
+  - algorithme : string
+  - seuil : float
+  - precision : float
+  - rappel : float
+  - aucPr : float
+  - actif : bool
+  - dateEntrainement : datetime
+  + entrainer(donnees : Transaction[*])
+  + predire(t : Transaction) : Prediction
+}
+class Prediction {
+  - id : int
+  - probabilite : float
+  - fraudePredite : bool
+  - datePrediction : datetime
+}
+class Alerte {
+  - id : int
+  - statut : StatutAlerte
+  - dateCreation : datetime
+  - dateTraitement : datetime [0..1]
+  - commentaire : string [0..1]
+  + confirmer(a : Analyste)
+  + rejeter(a : Analyste)
+}
+enum TypeCompte {
+  CLIENT
+  MARCHAND
+}
+enum TypeTransaction {
+  CASH_IN
+  CASH_OUT
+  DEBIT
+  PAYMENT
+  TRANSFER
+}
+enum StatutAlerte {
+  NOUVELLE
+  CONFIRMEE
+  REJETEE
+}
+
+Utilisateur <|-- Analyste
+Utilisateur <|-- Administrateur
+Compte "1  origine" -- "0..*" Transaction : émet >
+Compte "1  destinataire" -- "0..*" Transaction : reçoit >
+Transaction "1" -- "0..*" Prediction : évaluée par >
+Modele "1" -- "0..*" Prediction : produit >
+Prediction "1" -- "0..1" Alerte : déclenche >
+Analyste "0..1" -- "0..*" Alerte : traite >
+Compte ..> TypeCompte
+Transaction ..> TypeTransaction
+Alerte ..> StatutAlerte
+@enduml

@@ -1,0 +1,18 @@
+# Environnement Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Données (paysim.csv : ~490 Mo, GitHub refuse les fichiers > 100 Mo)
+*.csv
+
+# Modèles entraînés et bases locales
+*.joblib
+*.pkl
+*.db
+*.sqlite3
+
+# Secrets et configuration locale
+.env
+.claude/settings.local.json
