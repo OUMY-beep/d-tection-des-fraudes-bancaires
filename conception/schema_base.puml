@@ -61,11 +61,29 @@ entity predictions {
 entity alertes {
   * id : INTEGER <<PK>>
   --
-  * prediction_id : INTEGER <<FK, UNIQUE>>
+  * type : TEXT
+  * compte : TEXT <<FK>>
+  * step : INTEGER
+  * score : INTEGER
+  * explication : TEXT
   * statut : TEXT
   * date_creation : TEXT
   traitee_par : INTEGER <<FK>>
   date_traitement : TEXT
+  commentaire : TEXT
+}
+entity alerte_transactions {
+  * alerte_id : INTEGER <<PK, FK>>
+  * transaction_id : INTEGER <<PK, FK>>
+}
+entity historique_alertes {
+  * id : INTEGER <<PK>>
+  --
+  * alerte_id : INTEGER <<FK>>
+  * date : TEXT
+  * evenement : TEXT
+  * score : INTEGER
+  utilisateur_id : INTEGER <<FK>>
   commentaire : TEXT
 }
 entity utilisateurs {
@@ -82,6 +100,10 @@ comptes ||--o{ transactions : compte_dest
 imports |o--o{ transactions
 transactions ||--o{ predictions
 modeles ||--o{ predictions
-predictions ||--o| alertes
+comptes ||--o{ alertes
+transactions ||--o{ alerte_transactions
+alertes ||--|{ alerte_transactions
+alertes ||--|{ historique_alertes
+utilisateurs |o--o{ historique_alertes
 utilisateurs |o--o{ alertes : traitee_par
 @enduml

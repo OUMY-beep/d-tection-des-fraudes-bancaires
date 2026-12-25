@@ -111,3 +111,23 @@ Les 50 cas injectés (10 par scénario) sont retrouvés, sans détection en trop
 que les règles fonctionnent, pas leur performance réelle : les seuils ont été choisis en
 connaissant les scénarios. Sur le premier million de lignes de PaySim, les détecteurs ne signalent
 rien, ni fausse alerte ni fraude : les comptes y sont presque tous utilisés une seule fois.
+
+## Score, alertes et historique
+
+```powershell
+python scenarios_2_et_5.py                 # démonstration, dans une base temporaire
+python moteur.py analyser                  # note les transactions et crée les alertes
+python moteur.py alertes --statut NOUVELLE # liste par priorité (--compte pour un compte)
+python moteur.py historique 1              # journal d'une alerte
+python moteur.py traiter 1 CONFIRMEE --email analyste@exemple.ma
+```
+
+- **Alerte :** un cas signalé par une règle, ou une transaction signalée par le modèle seul.
+- **Score (0 à 100) :** `100 x (1 - (1 - règle) x (1 - modèle))`. Poids des règles : compte vidé
+  et compte mule 0,80, circuit 0,70, fractionnement 0,60, montant inhabituel 0,50. Le modèle pèse
+  0 sous son seuil, puis de 0,5 à 1. Le score donne une priorité, pas une probabilité.
+- **Nouvelle analyse :** un cas connu n'est pas répété ; s'il s'étend, l'alerte ouverte est
+  complétée. Si elle était déjà traitée, une nouvelle alerte est créée.
+- **Décision :** réservée à un analyste actif, définitive et inscrite dans l'historique.
+
+Une base créée avant cette étape doit être recréée : `ouvrir_base` le signale.

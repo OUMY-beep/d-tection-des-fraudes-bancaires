@@ -24,6 +24,7 @@ opt l'analyste traite une alerte
   S -> B : mettre à jour si le statut est NOUVELLE\n(statut, traitee_par, date_traitement, commentaire)
   B --> S : nombre de lignes modifiées
   alt 1 ligne modifiée
+    S -> B : ajouter la décision à l'historique
     S --> I : alerte traitée
     I --> A : afficher la confirmation
   else 0 ligne modifiée

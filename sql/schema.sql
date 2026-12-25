@@ -74,9 +74,16 @@ CREATE TABLE predictions (
     UNIQUE (transaction_id, modele_id)
 );
 
+-- Une alerte porte sur un cas : une ou plusieurs transactions, signalées par une
+-- règle (type = nom du détecteur) ou par le modèle seul (type = 'modele').
 CREATE TABLE alertes (
     id              INTEGER PRIMARY KEY,
-    prediction_id   INTEGER NOT NULL UNIQUE REFERENCES predictions (id),
+    type            TEXT    NOT NULL CHECK (type IN ('compte_vide', 'fractionnement',
+                        'compte_mule', 'montant_inhabituel', 'circuit', 'modele')),
+    compte          TEXT    NOT NULL REFERENCES comptes (numero),
+    step            INTEGER NOT NULL,             -- dernière opération du cas
+    score           INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+    explication     TEXT    NOT NULL,
     statut          TEXT    NOT NULL DEFAULT 'NOUVELLE'
                         CHECK (statut IN ('NOUVELLE', 'CONFIRMEE', 'REJETEE')),
     date_creation   TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -87,4 +94,28 @@ CREATE TABLE alertes (
     CHECK ((statut = 'NOUVELLE' AND traitee_par IS NULL AND date_traitement IS NULL)
         OR (statut <> 'NOUVELLE' AND traitee_par IS NOT NULL AND date_traitement IS NOT NULL))
 );
-CREATE INDEX idx_alertes_statut ON alertes (statut);
+CREATE INDEX idx_alertes_statut ON alertes (statut, score);
+CREATE INDEX idx_alertes_compte ON alertes (compte);
+
+CREATE TABLE alerte_transactions (
+    alerte_id      INTEGER NOT NULL REFERENCES alertes (id),
+    transaction_id INTEGER NOT NULL REFERENCES transactions (id),
+    PRIMARY KEY (alerte_id, transaction_id)
+) WITHOUT ROWID;
+CREATE INDEX idx_alerte_transactions ON alerte_transactions (transaction_id);
+
+-- Journal : une ligne par événement, jamais modifiée ensuite.
+CREATE TABLE historique_alertes (
+    id             INTEGER PRIMARY KEY,
+    alerte_id      INTEGER NOT NULL REFERENCES alertes (id),
+    date           TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    evenement      TEXT    NOT NULL
+                       CHECK (evenement IN ('CREATION', 'MISE_A_JOUR', 'CONFIRMEE', 'REJETEE')),
+    score          INTEGER NOT NULL,
+    utilisateur_id INTEGER REFERENCES utilisateurs (id),  -- NULL : le moteur
+    commentaire    TEXT
+);
+CREATE INDEX idx_historique_alerte ON historique_alertes (alerte_id);
+
+-- Version du schéma, vérifiée à l'ouverture (voir importer_csv.py).
+PRAGMA user_version = 2;

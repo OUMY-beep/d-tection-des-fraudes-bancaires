@@ -20,6 +20,7 @@ SCHEMA = RACINE / "sql" / "schema.sql"
 BASE = RACINE / "fraude.db"
 REJETS = RACINE / "rejets"
 TAILLE_LOT = 10_000
+VERSION_SCHEMA = 2  # identique à PRAGMA user_version dans schema.sql
 
 TYPES = {"CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"}
 SOLDES = ["oldbalanceOrg", "newbalanceOrig", "oldbalanceDest", "newbalanceDest"]
@@ -49,6 +50,10 @@ def ouvrir_base(chemin=BASE):
     conn.execute("PRAGMA cache_size = -262144")
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table'").fetchone():
         conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+    if conn.execute("PRAGMA user_version").fetchone()[0] != VERSION_SCHEMA:
+        conn.close()
+        raise SystemExit(f"{chemin} utilise un ancien schéma : renomme ou supprime ce fichier, "
+                         "puis réimporte tes CSV.")
     return conn
 
 

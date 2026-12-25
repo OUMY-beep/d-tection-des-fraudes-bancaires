@@ -59,12 +59,29 @@ class Prediction {
 }
 class Alerte {
   - id : int
+  - type : TypeAlerte
+  - score : int
+  - explication : string
   - statut : StatutAlerte
   - dateCreation : datetime
   - dateTraitement : datetime [0..1]
   - commentaire : string [0..1]
   + confirmer(a : Analyste)
   + rejeter(a : Analyste)
+}
+class EvenementAlerte {
+  - date : datetime
+  - evenement : string
+  - score : int
+  - commentaire : string [0..1]
+}
+enum TypeAlerte {
+  COMPTE_VIDE
+  FRACTIONNEMENT
+  COMPTE_MULE
+  MONTANT_INHABITUEL
+  CIRCUIT
+  MODELE
 }
 enum TypeCompte {
   CLIENT
@@ -89,9 +106,11 @@ Compte "1  origine" -- "0..*" Transaction : émet >
 Compte "1  destinataire" -- "0..*" Transaction : reçoit >
 Transaction "1" -- "0..*" Prediction : évaluée par >
 Modele "1" -- "0..*" Prediction : produit >
-Prediction "1" -- "0..1" Alerte : déclenche >
+Transaction "1..*" -- "0..*" Alerte : concernée par >
+Alerte "1" *-- "1..*" EvenementAlerte : historique >
 Analyste "0..1" -- "0..*" Alerte : traite >
 Compte ..> TypeCompte
 Transaction ..> TypeTransaction
 Alerte ..> StatutAlerte
+Alerte ..> TypeAlerte
 @enduml
