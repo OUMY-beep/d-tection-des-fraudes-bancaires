@@ -1,0 +1,50 @@
+"""Chiffres du tableau de bord et de l'administration."""
+JOURS = 31
+# Niveaux de risque, d'après le score minimum : choix d'affichage, à ajuster au besoin.
+NIVEAUX = (("eleve", "Élevé", 80), ("moyen", "Moyen", 60), ("faible", "Faible", 0))
+
+
+def niveau_de(score):
+    return next({"code": c, "nom": n} for c, n, minimum in NIVEAUX if score >= minimum)
+
+
+def compter_niveaux(conn):
+    """Alertes à traiter, par niveau de risque."""
+    totaux = {c: 0 for c, _, _ in NIVEAUX}
+    for score, n in conn.execute("SELECT score, COUNT(*) FROM alertes "
+                                 "WHERE statut = 'NOUVELLE' GROUP BY score"):
+        totaux[niveau_de(score)["code"]] += n
+    return [{"code": c, "nom": n, "nombre": totaux[c]} for c, n, _ in NIVEAUX]
+
+
+def alertes_voisines(conn, score, step, id_):
+    """Alertes à traiter juste avant et juste après, dans l'ordre de priorité."""
+    cle = {"score": score, "step": step, "id": id_}
+    requete = """SELECT id FROM alertes WHERE statut = 'NOUVELLE' AND
+                 (-score, step, id) {} (-:score, :step, :id)
+                 ORDER BY score {}, step {}, id {} LIMIT 1"""
+    avant = conn.execute(requete.format("<", "ASC", "DESC", "DESC"), cle).fetchone()
+    apres = conn.execute(requete.format(">", "DESC", "ASC", "ASC"), cle).fetchone()
+    return avant and avant[0], apres and apres[0]
+
+
+def resumer(conn):
+    statuts = dict(conn.execute("SELECT statut, COUNT(*) FROM alertes GROUP BY statut"))
+    types = conn.execute(
+        """SELECT type, COUNT(*), SUM(statut = 'NOUVELLE') FROM alertes
+           GROUP BY type ORDER BY COUNT(*) DESC, type""").fetchall()
+    par_jour = dict(conn.execute(
+        "SELECT (step - 1) / 24 + 1, COUNT(*) FROM alertes GROUP BY 1"))
+    fin = max(par_jour, default=0)
+    return {
+        "transactions": conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0],
+        "statuts": statuts, "types": types,
+        # Un step = une heure simulée. Seuls les derniers jours sont montrés.
+        "jours": [(j, par_jour.get(j, 0)) for j in range(max(1, fin - JOURS + 1), fin + 1)],
+    }
+
+
+def lire_modeles(conn):
+    return conn.execute(
+        """SELECT nom, algorithme, seuil, precision_score, rappel, auc_pr, actif,
+                  date_entrainement FROM modeles ORDER BY actif DESC, id DESC""").fetchall()

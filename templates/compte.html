@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block titre %}Compte {{ c.numero }}{% endblock %}
+{% block contenu %}
+{% set f = c.figure %}
+<dl class="chiffres">
+  {% if not c.marchand %}<div><dt>Dernier solde connu</dt><dd>{{ c.solde|nombre if c.solde is not none }}</dd></div>{% endif %}
+  <div><dt>Total entré</dt><dd>{{ c.recu|nombre }}</dd></div>
+  <div><dt>Total sorti</dt><dd>{{ c.sorti|nombre }}</dd></div>
+  <div><dt>Médiane des montants émis</dt><dd>{{ c.median|nombre if c.median is not none else 'Aucun' }}</dd></div>
+</dl>
+{% if c.alertes %}
+<h2>Alertes</h2>
+<ul>{% for id_, type_, score, statut, explication in c.alertes %}
+  <li><a href="{{ url_for('alerte', id_=id_) }}">Alerte {{ id_ }}</a> · {{ type_|libelle }} · score {{ score }} · {{ statut|statut }} · {{ explication }}</li>
+{% endfor %}</ul>
+{% endif %}
+{% if f %}
+<p class="note">{% if c.total > c.operations|length %}Les {{ c.operations|length }} dernières opérations sur {{ c.total|nombre }}. {% endif %}Une position par opération, dans l'ordre du temps ; l'écart entre deux positions n'est pas une durée.</p>
+{% if f.solde %}
+<h2>Solde après chaque opération</h2>
+<svg class="figure" viewBox="0 0 {{ f.largeur }} {{ f.h_solde }}" role="img" aria-label="Solde du compte {{ c.numero }}, maximum {{ f.solde_max|nombre }}. Les valeurs sont dans le tableau.">
+  <line x1="{{ f.gauche }}" x2="{{ f.fin }}" y1="{{ f.y_max }}" y2="{{ f.y_max }}" class="grille"/>
+  <line x1="{{ f.gauche }}" x2="{{ f.fin }}" y1="{{ f.y_zero }}" y2="{{ f.y_zero }}" class="axe"/>
+  <text x="{{ f.gauche - 8 }}" y="{{ f.y_max + 4 }}" text-anchor="end" class="gris">{{ f.solde_max|nombre }}</text>
+  <text x="{{ f.gauche - 8 }}" y="{{ f.y_zero + 4 }}" text-anchor="end" class="gris">0</text>
+  <path d="{{ f.solde }}" class="courbe"/>
+  {% for p in f.points %}
+  <g class="jour"><rect x="{{ p.zone }}" y="0" width="{{ f.pas }}" height="{{ f.h_solde }}" class="zone"/>
+    <circle cx="{{ p.x }}" cy="{{ p.y_solde }}" r="4" class="sommet"/>
+    <text x="{{ p.x }}" y="{{ p.y_solde - 9 }}" class="valeur">{{ p.apres|nombre }}</text></g>
+  {% endfor %}
+</svg>
+{% if f.rupture %}<p class="note">Ligne coupée : le solde a changé entre deux opérations. Des opérations de ce compte manquent dans les données importées.</p>{% endif %}
+{% endif %}
+<h2>Montant des opérations</h2>
+<p class="legende"><span><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" class="entree"/></svg> Entrée</span>
+  <span><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" class="sortie"/></svg> Sortie</span>
+  <span><strong>!</strong> Dans une alerte</span></p>
+<svg class="figure" viewBox="0 0 {{ f.largeur }} {{ f.h_barres + 20 }}" role="img" aria-label="Montant de chaque opération : entrées vers le haut, sorties vers le bas. Les valeurs sont dans le tableau.">
+  {% for p in f.points %}
+  <g class="jour"><rect x="{{ p.zone }}" y="0" width="{{ f.pas }}" height="{{ f.h_barres }}" class="zone"/>
+    <rect x="{{ p.bx }}" y="{{ p.by }}" width="{{ p.bl }}" height="{{ p.bh }}" class="{{ 'entree' if p.credit else 'sortie' }}"/>
+    <text x="{{ p.x }}" y="{{ p.y_texte }}" class="valeur{{ ' max' if p.etiquette }}">{{ p.montant|nombre }}</text>
+    {% if p.alerte %}<text x="{{ p.x }}" y="{{ f.zero + 14 if p.credit else f.zero - 6 }}" text-anchor="middle" class="compte">!</text>{% endif %}
+    {% if p.heure %}<text x="{{ p.x }}" y="{{ f.h_barres + 14 }}" class="repere">h {{ p.step }}</text>{% endif %}</g>
+  {% endfor %}
+  <line x1="{{ f.gauche }}" x2="{{ f.fin }}" y1="{{ f.zero }}" y2="{{ f.zero }}" class="axe"/>
+  <text x="{{ f.gauche - 8 }}" y="{{ f.zero + 4 }}" text-anchor="end" class="gris">0</text>
+</svg>
+{% endif %}
+<h2>Opérations</h2>
+<div class="defile"><table>
+  <thead><tr><th>N°</th><th>Heure (step)</th><th>Type</th><th>Sens</th><th class="nombre">Montant</th><th>Autre compte</th>{% if not c.marchand %}<th class="nombre">Solde après</th>{% endif %}<th>Alerte</th></tr></thead>
+  <tbody>
+  {% for o in c.operations|reverse %}
+  <tr><td><a href="{{ url_for('transaction', id_=o.id) }}">{{ o.id }}</a></td><td>{{ o.step }}</td><td>{{ o.type }}</td><td>{{ 'Entrée' if o.credit else 'Sortie' }}</td>
+    <td class="nombre">{{ o.montant|montant }}</td><td><a href="{{ url_for('compte', numero=o.autre) }}">{{ o.autre }}</a></td>
+    {% if not c.marchand %}<td class="nombre">{{ o.apres|montant }}</td>{% endif %}
+    <td>{% if o.alerte %}<a href="{{ url_for('alerte', id_=o.alerte) }}">{{ o.alerte }}</a>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if c.total > c.operations|length %}<p><a href="{{ url_for('transactions', compte=c.numero) }}">Toutes les opérations</a></p>{% endif %}
+{% endblock %}

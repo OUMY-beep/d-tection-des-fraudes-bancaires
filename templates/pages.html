@@ -1,0 +1,4 @@
+<p class="ligne">
+  {% if page > 1 %}<a href="{{ url_for(request.endpoint, **dict(request.args.to_dict(), page=page - 1)) }}">Page précédente</a>{% endif %}
+  {% if suite %}<a href="{{ url_for(request.endpoint, **dict(request.args.to_dict(), page=page + 1)) }}">Page suivante</a>{% endif %}
+</p>

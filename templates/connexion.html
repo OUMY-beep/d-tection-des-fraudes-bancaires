@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titre %}Connexion{% endblock %}
+{% block contenu %}
+<form method="post" class="colonne">
+  <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+  <label>Email <input type="email" name="email" autocomplete="username" required autofocus></label>
+  <label>Mot de passe <input type="password" name="mot_de_passe" autocomplete="current-password" required></label>
+  <button>Se connecter</button>
+  {% if echecs %}<p class="note">Après {{ echecs }} échecs, un compte est bloqué {{ blocage }} minutes.</p>{% endif %}
+</form>
+{% endblock %}

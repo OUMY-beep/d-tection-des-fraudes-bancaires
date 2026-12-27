@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titre %}Transactions{% endblock %}
+{% block contenu %}
+<p class="ligne"><a class="bouton" href="{{ url_for('importer_fichier') }}">{{ icone('import') }}Importer un fichier CSV</a>
+  <a class="bouton discret" href="{{ url_for('nouvelle_transaction') }}">{{ icone('plus') }}Saisir une transaction</a></p>
+<form class="ligne">
+  <label>Type <select name="type"><option value="">Tous</option>
+    {% for t in types %}<option {{ 'selected' if t == type_ }}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Compte <input name="compte" value="{{ compte }}" placeholder="C9000000042"></label>
+  <label><input type="checkbox" name="signalees" value="1" {{ 'checked' if signalees }}> Dans une alerte</label>
+  <button>Filtrer</button>
+</form>
+<div class="defile"><table>
+  <thead><tr><th>N°</th><th>Heure (step)</th><th>Type</th><th class="nombre">Montant</th><th>De</th><th>Vers</th><th>Modèle</th><th>Alertes</th></tr></thead>
+  <tbody>
+  {% for t in transactions %}
+  <tr><td><a href="{{ url_for('transaction', id_=t.id) }}">{{ t.id }}</a></td><td>{{ t.step }}</td><td>{{ t.type }}</td>
+    <td class="nombre">{{ t.montant|montant }}</td><td><a href="{{ url_for('compte', numero=t.compte_orig) }}">{{ t.compte_orig }}</a></td><td><a href="{{ url_for('compte', numero=t.compte_dest) }}">{{ t.compte_dest }}</a></td>
+    <td>{% if t.probabilite is not none %}<span class="pastille {{ 'eleve' if t.fraude_predite else 'sain' }}">{{ 'Suspecte' if t.fraude_predite else 'Normale' }}</span>{% endif %}</td><td>{{ t.alertes or '' }}</td></tr>
+  {% else %}<tr><td colspan="8">Aucune transaction</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+<p class="note">Le modèle n'évalue que les virements (TRANSFER) et les retraits (CASH_OUT).</p>
+{% include "pages.html" %}
+{% endblock %}

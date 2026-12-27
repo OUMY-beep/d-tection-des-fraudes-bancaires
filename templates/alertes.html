@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titre %}Alertes{% endblock %}
+{% block contenu %}
+<form class="ligne">
+  <label>Statut <select name="statut">
+    <option value="TOUS">Tous</option>
+    {% for s, nom in statuts.items() %}<option value="{{ s }}" {{ 'selected' if s == statut }}>{{ nom }}</option>{% endfor %}
+  </select></label>
+  <label>Risque <select name="niveau"><option value="">Tous</option>
+    {% for code, nom, _ in tous_niveaux %}<option value="{{ code }}" {{ 'selected' if code == niveau }}>{{ nom }}</option>{% endfor %}
+  </select></label>
+  <label>Type <select name="type"><option value="">Tous</option>
+    {% for t, nom in types.items() %}<option value="{{ t }}" {{ 'selected' if t == type_ }}>{{ nom }}</option>{% endfor %}
+  </select></label>
+  <label>Compte <input name="compte" value="{{ compte }}" placeholder="C9000000042"></label>
+  <button>Filtrer</button>
+</form>
+<p class="note">{{ total }} alerte(s), par priorité. Le score n'est pas une probabilité.</p>
+<div class="defile"><table>
+  <thead><tr><th>N°</th><th>Risque</th><th class="nombre">Score</th><th>Type</th><th>Compte</th><th>Statut</th><th>Motif</th></tr></thead>
+  <tbody>
+  {% for id_, type_, compte_, step, score, statut_, explication in alertes %}
+  <tr><td><a href="{{ url_for('alerte', id_=id_) }}">{{ id_ }}</a></td><td><span class="pastille {{ (score|niveau).code }}">{{ (score|niveau).nom }}</span></td><td class="nombre">{{ score }}</td><td>{{ type_|libelle }}</td><td><a href="{{ url_for('compte', numero=compte_) }}">{{ compte_ }}</a></td><td><span class="pastille {{ statut_ }}">{{ statut_|statut }}</span></td><td>{{ explication }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "pages.html" %}
+{% endblock %}

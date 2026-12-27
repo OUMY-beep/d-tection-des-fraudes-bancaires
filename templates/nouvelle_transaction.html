@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titre %}Saisir une transaction{% endblock %}
+{% block contenu %}
+{% if erreurs %}<div class="message erreur" role="alert">Transaction refusée :<ul>{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" class="colonne">
+  <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+  <label>Heure simulée (step) <input type="number" name="step" min="1" value="{{ saisie.step }}" required></label>
+  <label>Type <select name="type">{% for t in types %}<option {{ 'selected' if t == saisie.type }}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Montant <input name="amount" inputmode="decimal" value="{{ saisie.amount }}" required></label>
+  <label>Compte émetteur <input name="nameOrig" value="{{ saisie.nameOrig }}" placeholder="C123456" required></label>
+  <label>Solde de l'émetteur avant l'opération <input name="oldbalanceOrg" inputmode="decimal" value="{{ saisie.oldbalanceOrg }}" required></label>
+  <label>Compte destinataire <input name="nameDest" value="{{ saisie.nameDest }}" placeholder="C654321" required></label>
+  <label>Solde du destinataire avant l'opération <input name="oldbalanceDest" inputmode="decimal" value="{{ saisie.oldbalanceDest }}" required></label>
+  <button>Enregistrer et analyser</button>
+  <p class="note">Les soldes après l'opération sont calculés.</p>
+</form>
+{% endblock %}

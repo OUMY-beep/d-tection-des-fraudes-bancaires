@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titre %}Changer mon mot de passe{% endblock %}
+{% block contenu %}
+<form method="post" class="colonne">
+  <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+  <label>Mot de passe actuel <input type="password" name="ancien" autocomplete="current-password" required></label>
+  <label>Nouveau ({{ minimum }} caractères minimum) <input type="password" name="nouveau" minlength="{{ minimum }}" autocomplete="new-password" required></label>
+  <label>Confirmation <input type="password" name="confirmation" autocomplete="new-password" required></label>
+  <button>Changer</button>
+</form>
+{% endblock %}

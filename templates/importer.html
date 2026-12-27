@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titre %}Importer un fichier CSV{% endblock %}
+{% block contenu %}
+<form method="post" enctype="multipart/form-data" class="colonne">
+  <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+  <label>Fichier au format PaySim ({{ taille }} Mo maximum) <input type="file" name="fichier" accept=".csv" required></label>
+  <button>Importer et analyser</button>
+  <p class="note">L'analyse d'un gros fichier peut prendre plusieurs dizaines de secondes. Pour un fichier plus lourd, utiliser <code>detecter.py</code>.</p>
+</form>
+{% if bilan %}
+<h2>Résultat</h2>
+<ul>
+  {% if resultat %}<li>{{ resultat.valides|nombre }} lignes enregistrées, {{ resultat.rejetees|nombre }} rejetées
+    {% if resultat.rapport %}(<a href="{{ url_for('rejets', id_=resultat.import_id) }}">télécharger les lignes rejetées</a>){% endif %}</li>
+  {% else %}<li>Fichier déjà importé : aucune ligne ajoutée</li>{% endif %}
+  <li>{{ bilan.creees|length }} alertes créées, {{ bilan.mises_a_jour|length }} mises à jour</li>
+</ul>
+<p><a href="{{ url_for('alertes') }}">Voir les alertes</a></p>
+{% endif %}
+{% endblock %}

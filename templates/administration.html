@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titre %}Administration{% endblock %}
+{% block contenu %}
+<p class="ligne"><a class="bouton" href="{{ url_for('utilisateurs') }}">Gérer les utilisateurs</a>
+  <a class="bouton discret" href="{{ url_for('journal') }}">Consulter le journal</a></p>
+<h2>Modèles</h2>
+<div class="defile"><table>
+  <thead><tr><th>Nom</th><th>État</th><th>Entraîné le (UTC)</th><th class="nombre">Seuil</th><th class="nombre">Précision</th><th class="nombre">Rappel</th><th class="nombre">AUC-PR</th></tr></thead>
+  <tbody>
+  {% for nom, algo, seuil, precision, rappel, auc, actif, date in modeles %}
+  <tr><td>{{ nom }}</td><td>{{ 'Actif' if actif else 'Ancien' }}</td><td>{{ date[:16]|replace('T', ' ') }}</td><td class="nombre">{{ seuil|pourcent(2) }}</td>
+    <td class="nombre">{{ precision|pourcent }}</td><td class="nombre">{{ rappel|pourcent }}</td><td class="nombre">{{ auc|pourcent }}</td></tr>
+  {% else %}<tr><td colspan="7">Le modèle sera inscrit à la première analyse</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+<p class="note">Mesures sur la période de test de PaySim. Un modèle réentraîné avec <code>entrainer_modeles.py</code> devient actif à l'analyse suivante.</p>
+<h2>Poids des règles dans le score</h2>
+<table class="compact"><thead><tr><th>Règle</th><th class="nombre">Poids</th></tr></thead><tbody>
+{% for regle, poids_ in poids.items() %}<tr><td>{{ regle|libelle }}</td><td class="nombre">{{ poids_|pourcent(0) }}</td></tr>{% endfor %}
+</tbody></table>
+<h2>Derniers imports</h2>
+<div class="defile"><table>
+  <thead><tr><th>N°</th><th>Fichier</th><th>Date (UTC)</th><th class="nombre">Lignes valides</th><th class="nombre">Rejetées</th></tr></thead>
+  <tbody>
+  {% for id_, nom, date, valides, rejetees in imports %}
+  <tr><td>{{ id_ }}</td><td>{{ nom }}</td><td>{{ date }}</td><td class="nombre">{{ valides|nombre }}</td><td class="nombre">{{ rejetees|nombre }}</td></tr>
+  {% else %}<tr><td colspan="5">Aucun import</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block contenu %}
+{% set analyste = g.utilisateur.role == 'ANALYSTE' %}
+<dl class="chiffres">
+  <div><dt>Transactions</dt><dd>{{ r.transactions|nombre }}</dd></div>
+  <div><dt>Alertes à traiter</dt><dd>{{ r.statuts.get('NOUVELLE', 0)|nombre }}</dd></div>
+  <div><dt>Fraudes confirmées</dt><dd>{{ r.statuts.get('CONFIRMEE', 0)|nombre }}</dd></div>
+  <div><dt>Alertes rejetées</dt><dd>{{ r.statuts.get('REJETEE', 0)|nombre }}</dd></div>
+</dl>
+{% if not r.types %}
+<p>Aucune alerte pour l'instant.{% if analyste %} <a href="{{ url_for('importer_fichier') }}">Importer un fichier CSV</a>{% endif %}</p>
+{% else %}
+<div class="grille-cartes"><section class="carte c5"><h2>{{ icone('cloche') }}Alertes par type</h2>
+{% set maxi = r.types[0][1] %}
+<div class="defile"><table>
+  <thead><tr><th>Type</th><th class="nombre">Alertes</th><th></th><th class="nombre">À traiter</th></tr></thead>
+  <tbody>
+  {% for type_, total, ouvertes in r.types %}
+  {% set l = [(260 * total / maxi)|round(1), 4]|max %}
+  <tr><td>{% if analyste %}<a href="{{ url_for('alertes', type=type_, statut='TOUS') }}">{{ type_|libelle }}</a>{% else %}{{ type_|libelle }}{% endif %}</td>
+    <td class="nombre">{{ total|nombre }}</td>
+    <td><svg viewBox="0 0 264 14" class="mesure" aria-hidden="true"><path class="barre" d="M0 0H{{ l - 4 }}a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H0z"/></svg></td>
+    <td class="nombre">{{ ouvertes|nombre }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+</section><section class="carte c7"><h2>{{ icone('horloge') }}Alertes par jour simulé</h2>
+{% set haut = r.jours|map(attribute=1)|max %}
+{% set pas = 720 / r.jours|length %}
+{% set large = [pas - 2, 24]|min %}
+<svg class="figure" viewBox="0 0 740 200" role="img" aria-label="Nombre d'alertes par jour simulé, maximum {{ haut }}. Les valeurs sont dans le tableau ci-dessous.">
+  <line x1="10" y1="170.5" x2="730" y2="170.5" class="axe"/>
+  {% for jour, n in r.jours %}
+  {% set x = 10 + pas * loop.index0 %}{% set h = 140 * n / haut %}
+  <g class="jour">
+    <rect x="{{ x|round(1) }}" y="0" width="{{ pas|round(1) }}" height="190" class="zone"/>
+    {% if n %}{% set c = [h, 4]|min %}<path class="barre" d="M{{ (x + (pas - large) / 2)|round(1) }} 170v-{{ (h - c)|round(1) }}a{{ c|round(1) }} {{ c|round(1) }} 0 0 1 {{ c|round(1) }} -{{ c|round(1) }}h{{ (large - 2 * c)|round(1) }}a{{ c|round(1) }} {{ c|round(1) }} 0 0 1 {{ c|round(1) }} {{ c|round(1) }}v{{ (h - c)|round(1) }}z"/>{% endif %}
+    <text x="{{ (x + pas / 2)|round(1) }}" y="{{ (162 - h)|round(1) }}" class="valeur{{ ' max' if n == haut }}">{{ n }}</text>
+    {% if jour == 1 or jour % 5 == 0 %}<text x="{{ (x + pas / 2)|round(1) }}" y="190" class="repere">{{ jour }}</text>{% endif %}
+  </g>
+  {% endfor %}
+</svg>
+<details><summary>Voir les valeurs</summary>
+<table class="compact"><thead><tr><th>Jour</th><th>Alertes</th></tr></thead><tbody>
+{% for jour, n in r.jours %}<tr><td>{{ jour }}</td><td class="nombre">{{ n }}</td></tr>{% endfor %}
+</tbody></table></details></section></div>
+{% endif %}
+{% if prioritaires %}
+<h2>{{ icone('alerte') }}À traiter en premier</h2>
+<div class="defile"><table>
+  <thead><tr><th>N°</th><th>Risque</th><th class="nombre">Score</th><th>Type</th><th>Compte</th><th>Motif</th></tr></thead>
+  <tbody>
+  {% for a in prioritaires %}
+  <tr><td><a href="{{ url_for('alerte', id_=a[0]) }}">{{ a[0] }}</a></td><td><span class="pastille {{ (a[4]|niveau).code }}">{{ (a[4]|niveau).nom }}</span></td><td class="nombre">{{ a[4] }}</td><td>{{ a[1]|libelle }}</td><td><a href="{{ url_for('compte', numero=a[2]) }}">{{ a[2] }}</a></td><td>{{ a[6] }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

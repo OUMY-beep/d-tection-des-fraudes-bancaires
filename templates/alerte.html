@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block titre %}Alerte {{ a[0] }}{% endblock %}
+{% block entete %}
+<div class="fil"><span><a href="{{ url_for('alertes') }}">Alertes</a> › Alerte {{ a[0] }}</span>
+  <span class="ligne">{% if voisines[0] %}<a href="{{ url_for('alerte', id_=voisines[0]) }}">‹ Alerte précédente</a>{% endif %}
+  {% if voisines[1] %}<a href="{{ url_for('alerte', id_=voisines[1]) }}">Alerte suivante ›</a>{% endif %}</span></div>
+<div class="titre {{ niveau.code }}">{{ icone('alerte') }}
+  <div><h1>Alerte {{ a[0] }} : {{ a[1]|libelle }}</h1>
+  <p>Compte <a href="{{ url_for('compte', numero=a[2]) }}">{{ a[2] }}</a> · dernière opération à l'heure simulée {{ a[3] }}</p></div>
+  <span class="pastille {{ niveau.code }}">Risque {{ niveau.nom|lower }}</span>
+  <span class="pastille etat {{ a[5] }}">{{ a[5]|statut }}</span></div>
+{% endblock %}
+{% block contenu %}
+<div class="grille-cartes">
+<section class="carte c3">
+  <h2>{{ icone('jauge') }}Score de risque</h2>
+  <svg class="jauge {{ niveau.code }}" viewBox="0 0 200 118" role="img" aria-label="Score {{ a[4] }} sur 100">
+    <path d="M20 105a80 80 0 0 1 160 0" class="fond"/>
+    <path d="M20 105a80 80 0 0 1 160 0" class="valeur-jauge" pathLength="100" stroke-dasharray="{{ a[4] }} 200"/>
+    <text x="100" y="92" class="score">{{ a[4] }}</text><text x="100" y="112" class="sur">sur 100</text>
+  </svg>
+  <p class="note centre">Ordre de priorité, pas une probabilité de fraude</p>
+</section>
+<section class="carte c6">
+  <h2>{{ icone('facteurs') }}Facteurs explicatifs</h2>
+  <p>{{ a[6] }}</p>
+  <table class="facteurs"><thead><tr><th>Signal</th><th colspan="2">Poids dans le score</th></tr></thead><tbody>
+  {% for nom, detail, poids in signaux.signaux %}
+  <tr><td>{{ nom }}<small>{{ detail }}</small></td><td><svg viewBox="0 0 120 8" class="mesure" aria-hidden="true"><rect width="120" height="8" rx="4" class="fond"/><rect width="{{ (120 * poids)|round(1) }}" height="8" rx="4" class="plein"/></svg></td><td class="nombre">{{ poids|pourcent(0) }}</td></tr>
+  {% endfor %}</tbody></table>
+  {% if signaux.variables %}
+  <table class="facteurs"><thead><tr><th>Ce que le modèle a retenu</th><th colspan="2">Part dans sa décision</th></tr></thead><tbody>
+  {% for nom, part in signaux.variables %}
+  <tr><td>{{ nom|capitalize }}</td><td><svg viewBox="0 0 120 8" class="mesure" aria-hidden="true"><rect width="120" height="8" rx="4" class="fond"/><rect width="{{ (120 * part)|round(1) }}" height="8" rx="4" class="plein second"/></svg></td><td class="nombre">{{ part|pourcent(0) }}</td></tr>
+  {% endfor %}</tbody></table>
+  {% endif %}
+</section>
+<section class="carte c3">
+  <h2>{{ icone('valide') }}Décision</h2>
+  {% if a[5] == 'NOUVELLE' %}
+  <form method="post" action="{{ url_for('decider', id_=a[0]) }}" class="actions">
+    <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+    <label>Note d'investigation <textarea name="commentaire" rows="4" maxlength="1000" placeholder="Pourquoi cette décision ?"></textarea></label>
+    <button name="decision" value="CONFIRMEE" class="danger">{{ icone('alerte') }}Confirmer la fraude</button>
+    <button name="decision" value="REJETEE" class="sain">{{ icone('valide') }}Rejeter l'alerte</button>
+    <p class="note">La décision est définitive.</p>
+  </form>
+  {% else %}
+  <p><span class="pastille etat {{ a[5] }}">{{ a[5]|statut }}</span></p>
+  <p>{{ historique[-1][3] }}, le {{ historique[-1][0] }} UTC</p>
+  {% if historique[-1][4] %}<blockquote>{{ historique[-1][4] }}</blockquote>{% endif %}
+  {% endif %}
+</section>
+{% if t %}
+<section class="carte c4">
+  <h2>{{ icone('transactions') }}Transaction sélectionnée</h2>
+  <dl class="fiche">
+    <dt>Numéro</dt><dd><a href="{{ url_for('transaction', id_=t.id) }}">{{ t.id }}</a></dd>
+    <dt>Heure simulée</dt><dd>{{ t.step }}</dd>
+    <dt>Type</dt><dd>{{ t.type }}</dd>
+    <dt>Émetteur</dt><dd><a href="{{ url_for('compte', numero=t.compte_orig) }}">{{ t.compte_orig }}</a></dd>
+    <dt>Destinataire</dt><dd><a href="{{ url_for('compte', numero=t.compte_dest) }}">{{ t.compte_dest }}</a></dd>
+    <dt>Montant</dt><dd class="fort">{{ t.montant|montant }}</dd>
+    <dt>Solde émetteur avant</dt><dd>{{ t.ancien_solde_orig|montant }}</dd>
+    <dt>Solde émetteur après</dt><dd>{{ t.nouveau_solde_orig|montant }}</dd>
+    <dt>Avis du modèle</dt><dd>{% if t.probabilite is none %}Non évaluée{% else %}<span class="pastille {{ 'eleve' if t.fraude_predite else 'sain' }}">{{ 'Suspecte' if t.fraude_predite else 'Normale' }}</span>{% endif %}</dd>
+  </dl>
+</section>
+<section class="carte c8">
+  <h2>{{ icone('horloge') }}Chronologie des opérations</h2>
+  <ol class="chronologie">
+  {% for id_, step, type_, montant, orig, dest in transactions %}
+    <li{% if id_ == t.id %} class="choisie"{% endif %}><a href="{{ url_for('alerte', id_=a[0], transaction=id_) }}"{% if id_ == t.id %} aria-current="true"{% endif %}>
+      <span class="heure">h {{ step }}</span><span class="genre">{{ type_ }}</span><span class="trajet">{{ orig }} → {{ dest }}</span><span class="nombre">{{ montant|montant }}</span></a></li>
+  {% endfor %}
+  </ol>
+  <p class="note">Choisir une opération affiche son détail.</p>
+</section>
+{% endif %}
+{% if graphe %}
+<section class="carte c8">
+  <h2>{{ icone('reseau') }}Sous-graphe de l'alerte</h2>
+  <svg class="figure graphe" viewBox="0 0 {{ graphe.largeur }} {{ graphe.hauteur }}" role="img" aria-label="Flux d'argent entre {{ graphe.sommets|length }} comptes. Les opérations de l'alerte sont dans la chronologie.">
+    <defs>
+      <marker id="pointe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="pointe"/></marker>
+      <marker id="pointe-contexte" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="pointe contexte"/></marker>
+    </defs>
+    {% for arc in graphe.arcs %}
+    <line x1="{{ arc.ligne[0] }}" y1="{{ arc.ligne[1] }}" x2="{{ arc.ligne[2] }}" y2="{{ arc.ligne[3] }}" class="arc{{ ' contexte' if arc.contexte }}" marker-end="url(#pointe{{ '-contexte' if arc.contexte }})"/>
+    {% endfor %}
+    {% for arc in graphe.arcs %}
+    <text x="{{ arc.texte[0] }}" y="{{ arc.texte[1] }}" text-anchor="{{ arc.ancre }}" dominant-baseline="middle"{{ ' class=contexte' if arc.contexte }}>{{ arc.libelle }}</text>
+    {% endfor %}
+    {% for s in graphe.sommets %}
+    <a href="{{ url_for('compte', numero=s.compte) }}" class="sommet{{ ' principal' if s.principal }}{{ ' contexte' if s.contexte }}">
+      <circle cx="{{ s.point[0] }}" cy="{{ s.point[1] }}" r="{{ 20 if s.principal else 15 }}"/>
+      <path transform="translate({{ (s.point[0] - 9.6)|round(1) }} {{ (s.point[1] - 10)|round(1) }}) scale(.8)" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/>
+      <text x="{{ s.texte[0] }}" y="{{ s.texte[1] }}" text-anchor="{{ s.ancre }}" dominant-baseline="middle">{{ s.compte }}</text></a>
+    {% endfor %}
+  </svg>
+  <p class="note">En rouge : flux de l'alerte. Grand cercle : compte principal.{% if graphe.contexte %} En pointillé : autres opérations des mêmes comptes.{% endif %}{% if graphe.caches %} {{ graphe.caches }} flux plus petits ne sont pas dessinés.{% endif %}</p>
+</section>
+{% endif %}
+<section class="carte c4">
+  <h2>{{ icone('utilisateur') }}Profil du compte principal</h2>
+  <dl class="profil">
+    <div><dt>Montant médian émis</dt><dd>{{ profil.median|nombre if profil.median is not none else 'Aucun' }}</dd></div>
+    <div><dt>Plus gros montant émis</dt><dd>{{ profil.maximum|nombre if profil.maximum is not none else 'Aucun' }}</dd></div>
+    <div><dt>Opérations</dt><dd>{{ profil.total|nombre }}</dd></div>
+    <div><dt>Comptes en relation</dt><dd>{{ profil.relations|nombre }}</dd></div>
+  </dl>
+  <a class="bouton discret" href="{{ url_for('compte', numero=a[2]) }}">Voir l'évolution du compte</a>
+</section>
+<section class="carte c12">
+  <h2>{{ icone('journal') }}Historique de l'alerte</h2>
+  <div class="defile"><table>
+    <thead><tr><th>Date (UTC)</th><th>Événement</th><th>Score</th><th>Auteur</th><th>Commentaire</th></tr></thead>
+    <tbody>{% for ligne in historique %}<tr>{% for v in ligne %}<td>{{ v if v is not none }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titre %}Transaction {{ t.id }}{% endblock %}
+{% block contenu %}
+<p><strong>{{ t.type }}</strong> de {{ t.montant|montant }} à l'heure {{ t.step }}</p>
+<div class="defile"><table class="compact">
+  <thead><tr><th></th><th>Compte</th><th class="nombre">Solde avant</th><th class="nombre">Solde après</th></tr></thead>
+  <tbody>
+  <tr><td>Émetteur</td><td><a href="{{ url_for('compte', numero=t.compte_orig) }}">{{ t.compte_orig }}</a></td><td class="nombre">{{ t.ancien_solde_orig|montant }}</td><td class="nombre">{{ t.nouveau_solde_orig|montant }}</td></tr>
+  <tr><td>Destinataire</td><td><a href="{{ url_for('compte', numero=t.compte_dest) }}">{{ t.compte_dest }}</a></td><td class="nombre">{{ t.ancien_solde_dest|montant }}</td><td class="nombre">{{ t.nouveau_solde_dest|montant }}</td></tr>
+  </tbody>
+</table></div>
+<h2>Avis du modèle</h2>
+{% if t.probabilite is none %}
+<p>Non évaluée : le modèle ne traite que les virements et les retraits déjà analysés.</p>
+{% else %}
+<p><strong>{{ 'Suspecte' if t.fraude_predite else 'Normale' }}</strong> : probabilité {{ t.probabilite|pourcent(2) }}, seuil d'alerte {{ t.seuil|pourcent(2) }}</p>
+{% endif %}
+<h2>Alertes</h2>
+{% if alertes %}
+<ul>{% for id_, type_, score, statut, explication in alertes %}
+  <li><a href="{{ url_for('alerte', id_=id_) }}">Alerte {{ id_ }}</a> · {{ type_|libelle }} · score {{ score }} · {{ statut|statut }} · {{ explication }}</li>
+{% endfor %}</ul>
+{% else %}<p>Aucune alerte ne concerne cette transaction.</p>{% endif %}
+{% endblock %}

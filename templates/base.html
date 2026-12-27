@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}{% endblock %} · Détection de fraude</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+{% macro lien(cible, nom, image, autres=(), compteur=0) %}
+<a href="{{ url_for(cible) }}"{% if request.endpoint == cible or request.endpoint in autres %} aria-current="page"{% endif %}>{{ icone(image) }}<span>{{ nom }}</span>{% if compteur %}<b class="compteur">{{ compteur|nombre }}</b>{% endif %}</a>
+{% endmacro %}
+{% if g.utilisateur %}
+<body class="application">
+<aside>
+  <a class="marque" href="{{ url_for('accueil') }}">{{ icone('banque') }}<span>Détection de fraude<small>Analyse des transactions bancaires</small></span></a>
+  <nav aria-label="Menu principal">
+    <p class="section">Menu principal</p>
+    {{ lien('accueil', 'Tableau de bord', 'tableau') }}
+    {% if g.utilisateur.role == 'ANALYSTE' %}
+    {{ lien('alertes', 'Alertes', 'cloche', ('alerte',), niveaux|sum(attribute='nombre')) }}
+    {{ lien('transactions', 'Transactions', 'transactions', ('transaction', 'nouvelle_transaction', 'importer_fichier', 'compte')) }}
+    <p class="section">Alertes à traiter, par risque</p>
+    {% for n in niveaux %}
+    <a href="{{ url_for('alertes', niveau=n.code) }}"{% if request.endpoint == 'alertes' and request.args.get('niveau') == n.code %} aria-current="true"{% endif %}><i class="point {{ n.code }}"></i><span>{{ n.nom }}</span><span class="nb">{{ n.nombre|nombre }}</span></a>
+    {% endfor %}
+    {% else %}
+    {{ lien('administration', 'Administration', 'reglages') }}
+    {{ lien('utilisateurs', 'Utilisateurs', 'utilisateurs') }}
+    {{ lien('journal', 'Journal', 'journal') }}
+    {% endif %}
+    <p class="section">Mon compte</p>
+    {{ lien('mot_de_passe', 'Mot de passe', 'cle') }}
+  </nav>
+</aside>
+<div class="page">
+<header>
+  {% if g.utilisateur.role == 'ANALYSTE' %}
+  <form class="recherche" action="{{ url_for('transactions') }}" role="search">
+    {{ icone('recherche') }}<input name="compte" type="search" placeholder="Rechercher un compte, ex. C9000000096" aria-label="Rechercher un compte">
+  </form>
+  {% endif %}
+  <span class="qui"><span class="avatar">{{ icone('utilisateur') }}</span><span>{{ g.utilisateur.nom }}<small>{{ 'Analyste' if g.utilisateur.role == 'ANALYSTE' else 'Administrateur' }}</small></span></span>
+  <form method="post" action="{{ url_for('deconnexion') }}"><input type="hidden" name="csrf" value="{{ jeton_csrf() }}"><button class="discret">{{ icone('sortie') }}Se déconnecter</button></form>
+</header>
+{% else %}
+<body class="accueil">
+<div class="page">
+<p class="marque">{{ icone('banque') }}<span>Détection de fraude<small>Analyse des transactions bancaires</small></span></p>
+{% endif %}
+<main>
+  {% block entete %}<h1>{{ self.titre() }}</h1>{% endblock %}
+  {% for categorie, message in get_flashed_messages(with_categories=true) %}
+  <p class="message {{ categorie }}" role="status">{{ message }}</p>
+  {% endfor %}
+  {% block contenu %}{% endblock %}
+</main>
+</div>
+</body>
+</html>
