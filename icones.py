@@ -22,6 +22,8 @@ TRACES = {
               "M19 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM11 8l-5 8M13 8l5 8",
     "valide": "M5 13l4 4L19 7",
     "croix": "M6 6l12 12M18 6 6 18",
+    "bulle": "M4 4h16v12H10l-5 4v-4H4zM8 8.5h8M8 11.5h5",
+    "lettre": "M3 6h18v12H3zM3 7l9 7 9-7",
     "import": "M12 3v12M7 10l5 5 5-5M4 20h16",
     "plus": "M12 5v14M5 12h14",
 }

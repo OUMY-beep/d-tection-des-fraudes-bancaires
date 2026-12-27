@@ -19,7 +19,6 @@ class Analyste {
 }
 class Administrateur {
   + creerUtilisateur(u : Utilisateur)
-  + activerModele(m : Modele)
 }
 class Compte {
   - numero : string
@@ -80,6 +79,27 @@ class EvenementActivite {
   - action : string
   - details : string [0..1]
 }
+class Notification {
+  - adresse : string
+  - message : string
+  - canal : Canal [0..1]
+  - dateCreation : datetime
+  - statut : StatutNotification
+  - tentatives : int
+  - dateTentative : datetime [0..1]
+  - erreur : string [0..1]
+  + envoyer()
+}
+enum Canal {
+  SIMULATION
+  EMAIL
+}
+enum StatutNotification {
+  EN_ATTENTE
+  EN_COURS
+  ENVOYEE
+  ECHEC
+}
 enum TypeAlerte {
   COMPTE_VIDE
   FRACTIONNEMENT
@@ -115,6 +135,9 @@ Transaction "1..*" -- "0..*" Alerte : concernée par >
 Alerte "1" *-- "1..*" EvenementAlerte : historique >
 Analyste "0..1" -- "0..*" Alerte : traite >
 Utilisateur "0..1  auteur" -- "0..*" EvenementActivite : journal >
+Alerte "1" -- "0..1" Notification : déclenche >
+Notification ..> Canal
+Notification ..> StatutNotification
 Utilisateur "0..1  cible" -- "0..*" EvenementActivite
 Compte ..> TypeCompte
 Transaction ..> TypeTransaction

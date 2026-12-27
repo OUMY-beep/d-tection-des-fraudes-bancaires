@@ -146,8 +146,11 @@ def profil(conn, numero):
             "total": total, "relations": relations}
 
 
-def evolution(conn, numero):
-    """Résumé, opérations et figures d'un compte, ou None s'il n'existe pas."""
+def evolution(conn, numero, du=None, au=None):
+    """Résumé, opérations et figures d'un compte, ou None s'il n'existe pas.
+
+    du, au : période en heures simulées, bornes comprises ; par défaut, tout l'historique.
+    """
     type_ = conn.execute("SELECT type FROM comptes WHERE numero = ?", (numero,)).fetchone()
     if type_ is None:
         return None
@@ -168,7 +171,12 @@ def evolution(conn, numero):
             "id": id_, "step": step, "type": genre, "montant": montant, "credit": credit,
             "emis": emis, "autre": dest if emis else orig,
             "avant": ao if emis else ad, "apres": no if emis else nd, "alerte": alerte})
+    bornes = (operations[0]["step"], operations[-1]["step"]) if operations else None
+    debut = du if du is not None else bornes[0] if bornes else 0
+    fin = au if au is not None else bornes[1] if bornes else 0
+    operations = [o for o in operations if debut <= o["step"] <= fin]
     emises = [o["montant"] for o in operations if o["emis"]]
+    steps = [o["step"] for o in operations]
     marchand = type_[0] == "MARCHAND"  # PaySim ne suit pas leur solde
     montrees = operations[-OPERATIONS_MAX:]
     return {
@@ -177,12 +185,18 @@ def evolution(conn, numero):
         "recu": sum(o["montant"] for o in operations if o["credit"]),
         "sorti": sum(o["montant"] for o in operations if not o["credit"]),
         "median": median(emises) if emises else None,
+        "du": du, "au": au, "bornes": bornes,
+        "par_jour": 24 * len(operations) / max(24, fin - debut + 1),
+        "delai": median(b - a for a, b in zip(steps, steps[1:])) if len(steps) > 1 else None,
+        "beneficiaires": len({o["autre"] for o in operations if not o["credit"]}),
         "alertes": conn.execute(
             """SELECT DISTINCT a.id, a.type, a.score, a.statut, a.explication
                FROM alertes AS a JOIN alerte_transactions AS l ON l.alerte_id = a.id
                JOIN transactions AS t ON t.id = l.transaction_id
-               WHERE t.compte_orig = :c OR t.compte_dest = :c
-               ORDER BY a.score DESC, a.id""", {"c": numero}).fetchall(),
+               WHERE :c IN (t.compte_orig, t.compte_dest) AND t.step BETWEEN :du AND :au
+               ORDER BY a.score DESC, a.id""",
+            {"c": numero, **{k: max(0, min(v, 10**9)) for k, v in (("du", debut), ("au", fin))}}
+        ).fetchall(),
         "figure": _courbes(montrees, not marchand) if montrees else None}
 
 

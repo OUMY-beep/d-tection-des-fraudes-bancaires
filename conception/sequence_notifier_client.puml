@@ -1,0 +1,37 @@
+@startuml sequence_notifier_client
+skinparam shadowing false
+autonumber
+title Séquence - Notifier le client
+
+control "Moteur" as M
+control "Service\nnotifications" as S
+database "Base de données" as B
+participant "Canal\n(simulation ou\nboîte de test)" as C
+boundary "Interface" as I
+actor "Administrateur" as A
+
+group même transaction SQL que l'alerte
+  M -> B : créer l'alerte
+  M -> S : mettre_en_attente(alertes)
+  opt score >= 80 et titulaire du compte probablement victime
+    S -> B : notification EN_ATTENTE\n(une seule par alerte)
+  end
+end
+I -> S : envoyer(), après l'analyse
+activate S
+S -> B : réserver : EN_COURS,\ntentatives + 1
+S -> C : message prudent, compte masqué
+alt accepté
+  C --> S : accord
+  S -> B : ENVOYEE
+else refusé ou injoignable
+  C --> S : erreur
+  S -> B : ECHEC et raison
+end
+deactivate S
+opt après un échec
+  A -> I : Réessayer
+  I -> S : envoyer(notification choisie)
+  I -> B : journal : ENVOI_NOTIFICATIONS
+end
+@enduml

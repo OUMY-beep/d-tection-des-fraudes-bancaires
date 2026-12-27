@@ -17,11 +17,11 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent
 SCHEMA = RACINE / "sql" / "schema.sql"
-MIGRATION_V3 = RACINE / "sql" / "migration_v3.sql"
+MIGRATIONS = {2: RACINE / "sql" / "migration_v3.sql", 3: RACINE / "sql" / "migration_v4.sql"}
 BASE = RACINE / "fraude.db"
 REJETS = RACINE / "rejets"
 TAILLE_LOT = 10_000
-VERSION_SCHEMA = 3  # identique à PRAGMA user_version dans migration_v3.sql
+VERSION_SCHEMA = 4  # identique à PRAGMA user_version dans la dernière migration
 
 TYPES = {"CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"}
 SOLDES = ["oldbalanceOrg", "newbalanceOrig", "oldbalanceDest", "newbalanceDest"]
@@ -48,15 +48,15 @@ class Resultat:
 
 
 def ouvrir_base(chemin=BASE):
-    """Ouvre la base, crée les tables si elle est vide et met à jour une base en version 2."""
+    """Ouvre la base, crée les tables si elle est vide et met à jour une base plus ancienne."""
     conn = sqlite3.connect(chemin, timeout=60)  # une analyse en cours bloque les écritures
     conn.execute("PRAGMA foreign_keys = ON")
     # Cache de 256 Mo maximum : avec celui par défaut, un gros import est ~7 fois plus lent.
     conn.execute("PRAGMA cache_size = -262144")
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table'").fetchone():
         conn.executescript(SCHEMA.read_text(encoding="utf-8"))
-    if conn.execute("PRAGMA user_version").fetchone()[0] == 2:
-        conn.executescript(MIGRATION_V3.read_text(encoding="utf-8"))
+    while (version := conn.execute("PRAGMA user_version").fetchone()[0]) in MIGRATIONS:
+        conn.executescript(MIGRATIONS[version].read_text(encoding="utf-8"))
     if conn.execute("PRAGMA user_version").fetchone()[0] != VERSION_SCHEMA:
         conn.close()
         raise SystemExit(f"{chemin} utilise un ancien schéma : renomme ou supprime ce fichier, "

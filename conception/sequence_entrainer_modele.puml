@@ -4,42 +4,31 @@ autonumber
 title Séquence - Entraîner, évaluer et activer un modèle
 
 actor "Administrateur" as A
-boundary "Interface" as I
-control "Service\nmodèles" as S
-participant "Modele" as M
+control "entrainer_modeles.py\n(ligne de commande)" as S
+participant "Modeles\n(régression logistique,\nXGBoost)" as M
+collections "Fichiers\nmodeles/" as F
+control "Moteur" as E
 database "Base de données" as B
 
-A -> I : lancer l'entraînement (algorithme, seuil)
-I -> S : entrainer(algorithme, seuil)
+A -> S : lancer l'entraînement
 activate S
-S -> B : lire les transactions étiquetées
-B --> S : transactions (fraude_reelle connue)
-S -> S : séparer entraînement / test
-S -> M ** : créer
-S -> M : entrainer(données d'entraînement)
-activate M
-M --> S : modèle entraîné
-deactivate M
-S -> M : predire(données de test)
-activate M
+S -> S : lire PaySim et calculer les variables\nconnues avant la transaction
+S -> S : découper dans l'ordre du temps :\nentraînement, validation, test
+S -> M : entrainer(entraînement)
+S -> M : predire(validation)
 M --> S : probabilités
-deactivate M
-S -> S : calculer précision, rappel, AUC-PR
-S -> B : enregistrer le modèle (actif = 0)
-S --> I : métriques
+S -> S : fixer les seuils et choisir le modèle\n(à égalité, le plus simple)
+S -> M : predire(test)
+M --> S : probabilités
+S -> S : précision, rappel, F1, AUC-PR
+S -> F : modèle retenu, seuil et métriques
+S --> A : résultats
 deactivate S
-I --> A : afficher les résultats
 
-opt l'administrateur active le modèle
-  A -> I : activer ce modèle
-  I -> S : activerModele(modele)
-  activate S
-  group transaction SQL
-    S -> B : désactiver l'ancien modèle (actif = 0)
-    S -> B : activer le nouveau modèle (actif = 1)
-  end
-  S --> I : modèle activé
-  deactivate S
-  I --> A : afficher la confirmation
+... à l'analyse suivante, sans nouvel entraînement ...
+E -> F : lire le modèle
+group transaction SQL
+  E -> B : désactiver l'ancien modèle
+  E -> B : inscrire et activer le nouveau
 end
 @enduml

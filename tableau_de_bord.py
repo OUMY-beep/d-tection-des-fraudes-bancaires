@@ -3,6 +3,10 @@ JOURS = 31
 # Niveaux de risque, d'après le score minimum : choix d'affichage, à ajuster au besoin.
 NIVEAUX = (("eleve", "Élevé", 80), ("moyen", "Moyen", 60), ("faible", "Faible", 0))
 
+LIBELLES = {"compte_vide": "Compte vidé", "fractionnement": "Fractionnement",
+            "compte_mule": "Compte mule", "montant_inhabituel": "Montant inhabituel",
+            "circuit": "Circuit", "modele": "Modèle seul"}
+
 
 def niveau_de(score):
     return next({"code": c, "nom": n} for c, n, minimum in NIVEAUX if score >= minimum)

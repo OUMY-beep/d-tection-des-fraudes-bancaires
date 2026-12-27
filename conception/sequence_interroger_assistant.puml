@@ -1,0 +1,39 @@
+@startuml sequence_interroger_assistant
+skinparam shadowing false
+autonumber
+title Séquence - Interroger l'assistant
+
+actor "Analyste" as A
+boundary "Interface" as I
+control "Assistant" as S
+participant "Modèle de langage\n(OpenRouter)" as M
+database "Base de données" as B
+
+A -> I : poser une question
+I -> I : vérifier la session, le rôle ANALYSTE\net la longueur de la question
+I -> S : repondre(échanges précédents, question)
+activate S
+loop 6 appels au maximum
+  S -> M : consignes, échanges, question,\nrésultats et liste des outils
+  activate M
+  alt le modèle a besoin de données
+    M --> S : outils à appeler et paramètres
+    S -> S : contrôler l'outil et ses paramètres
+    S -> B : lecture seule
+    B --> S : alertes, comptes ou règles
+  else le modèle peut répondre
+    M --> S : réponse rédigée
+  end
+  deactivate M
+end
+alt réponse obtenue
+  S --> I : réponse
+  I -> B : journal : outils utilisés\n(ni la question, ni la réponse)
+  I --> A : réponse, avec des liens vers\nles alertes et comptes existants
+else service indisponible
+  S --> I : raison lisible
+  I --> A : afficher la raison
+end
+deactivate S
+note over A, B : L'assistant n'a aucun outil d'écriture : il ne peut ni confirmer ni rejeter une alerte.
+@enduml

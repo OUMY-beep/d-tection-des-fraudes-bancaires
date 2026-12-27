@@ -104,6 +104,19 @@ entity journal_activite {
   cible_id : INTEGER <<FK>>
   details : TEXT
 }
+entity notifications {
+  * id : INTEGER <<PK>>
+  --
+  * alerte_id : INTEGER <<FK, UNIQUE>>
+  * adresse : TEXT
+  * message : TEXT
+  canal : TEXT
+  * date_creation : TEXT
+  * statut : TEXT
+  * tentatives : INTEGER
+  date_tentative : TEXT
+  erreur : TEXT
+}
 comptes ||--o{ transactions : compte_orig
 comptes ||--o{ transactions : compte_dest
 imports |o--o{ transactions
@@ -117,4 +130,5 @@ utilisateurs |o--o{ historique_alertes
 utilisateurs |o--o{ alertes : traitee_par
 utilisateurs |o--o{ journal_activite : auteur
 utilisateurs |o--o{ journal_activite : cible
+alertes ||--o| notifications
 @enduml

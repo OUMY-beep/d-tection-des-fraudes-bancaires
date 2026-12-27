@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titre %}Notifications{% endblock %}
+{% block contenu %}
+{% set admin = g.utilisateur.role == 'ADMIN' %}
+<p class="note">Messages adressés aux clients dont le compte paraît victime d'une opération à risque élevé (score de {{ minimum }} ou plus). Canal actuel : {% if email %}email, vers la boîte de test uniquement{% else %}simulation, rien ne sort de l'application{% endif %}.</p>
+<dl class="chiffres">{% for code, nom in etats.items() %}<div><dt>{{ nom }}</dt><dd>{{ totaux[code]|nombre }}</dd></div>{% endfor %}</dl>
+<div class="ligne barre-actions">
+  <form class="ligne"><label>État <select name="statut"><option value="">Tous</option>
+    {% for code, nom in etats.items() %}<option value="{{ code }}" {{ 'selected' if code == statut_choisi }}>{{ nom }}</option>{% endfor %}</select></label>
+    <button class="discret">Filtrer</button></form>
+  {% if admin and (totaux.EN_ATTENTE or totaux.ECHEC) %}
+  <form method="post" action="{{ url_for('relancer_notifications') }}"><input type="hidden" name="csrf" value="{{ jeton_csrf() }}"><button>Envoyer ce qui reste ({{ lot }} au plus)</button></form>
+  {% endif %}
+</div>
+<div class="defile"><table>
+  <thead><tr><th>N°</th><th>Créée le (UTC)</th>{% if not admin %}<th>Alerte</th><th>Client</th><th>Adresse</th>{% endif %}<th>Canal</th><th>État</th><th>Dernière tentative (UTC)</th><th class="nombre">Tentatives</th>{% if admin %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for n in notifications %}
+  <tr><td>{{ n.id }}</td><td>{{ n.date_creation }}</td>
+    {% if not admin %}<td><a href="{{ url_for('alerte', id_=n.alerte_id) }}#notification">Alerte {{ n.alerte_id }}</a></td><td><a href="{{ url_for('compte', numero=n.compte) }}">{{ n.compte }}</a></td><td>{{ n.adresse }}</td>{% endif %}
+    <td>{{ canaux[n.canal] }}</td>
+    <td><span class="pastille {{ n.statut }}">{{ etats[n.statut] }}</span>{% if n.erreur %}<small>{{ n.erreur }}</small>{% endif %}</td>
+    <td>{{ n.date_tentative or 'Aucune' }}</td><td class="nombre">{{ n.tentatives }}</td>
+    {% if admin %}<td>{% if n.relancable %}<form method="post" action="{{ url_for('relancer_notifications') }}"><input type="hidden" name="csrf" value="{{ jeton_csrf() }}"><button name="id" value="{{ n.id }}" class="discret">{{ 'Réessayer' if n.tentatives else 'Envoyer' }}</button></form>{% endif %}</td>{% endif %}</tr>
+  {% else %}<tr><td colspan="9">Aucune notification</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+<p class="note">« Envoyée » signifie que le canal a accepté le message, pas que le client l'a lu.</p>
+{% include "pages.html" %}
+{% endblock %}

@@ -45,6 +45,7 @@
     <button name="decision" value="REJETEE" class="sain">{{ icone('valide') }}Rejeter l'alerte</button>
     <p class="note">La décision est définitive.</p>
   </form>
+  <a class="bouton discret large" href="{{ url_for('assistant', question="Explique-moi l'alerte %d et dis-moi quoi vérifier."|format(a[0])) }}">{{ icone('bulle') }}Demander à l'assistant</a>
   {% else %}
   <p><span class="pastille etat {{ a[5] }}">{{ a[5]|statut }}</span></p>
   <p>{{ historique[-1][3] }}, le {{ historique[-1][0] }} UTC</p>
@@ -111,6 +112,13 @@
   </dl>
   <a class="bouton discret" href="{{ url_for('compte', numero=a[2]) }}">Voir l'évolution du compte</a>
 </section>
+{% for n in notification %}
+<section class="carte c12" id="notification">
+  <h2>{{ icone('lettre') }}Notification du client</h2>
+  <p><span class="pastille {{ n.statut }}">{{ etats[n.statut] }}</span> Canal : {{ canaux[n.canal]|lower }} · adresse : {{ n.adresse }} · dernière tentative (UTC) : {{ n.date_tentative or 'aucune' }}{% if n.erreur %} · {{ n.erreur }}{% endif %}</p>
+  <details><summary>Voir le message</summary><blockquote class="message-client">{{ n.message }}</blockquote></details>
+</section>
+{% endfor %}
 <section class="carte c12">
   <h2>{{ icone('journal') }}Historique de l'alerte</h2>
   <div class="defile"><table>

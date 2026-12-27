@@ -1,0 +1,46 @@
+@startuml architecture
+!pragma layout smetana
+skinparam shadowing false
+skinparam componentStyle rectangle
+title Architecture logicielle
+
+package "Interface" {
+  [Pages\ntemplates/, static/] as P
+}
+package "Services applicatifs" {
+  [Routes et droits\napp.py] as R
+  [Comptes et journal\nutilisateurs.py, journal.py] as U
+}
+package "Analyse" {
+  [Moteur : score et alertes\nmoteur.py] as M
+  [Modèle\nvariables.py, motifs.py] as IA
+  [Règles temporelles\net de graphe\ndetecteurs.py] as D
+  [Figures\nfigures.py] as F
+  [Assistant\nassistant.py] as A
+  [Notifications\nnotifications.py] as N
+}
+package "Données" {
+  [Import et contrôle\nimporter_csv.py] as I
+  database "SQLite\nfraude.db" as B
+}
+cloud "OpenRouter" as O
+cloud "Boîte de test\n(facultative)" as T
+
+P --> R
+R --> U
+R --> M
+R --> F
+R --> A
+R --> N
+R --> I
+M --> IA
+M --> D
+M --> B
+F --> B
+U --> B
+I --> B
+A --> B
+A --> O
+N --> T
+N --> B
+@enduml

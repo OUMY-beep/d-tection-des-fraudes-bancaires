@@ -2,8 +2,18 @@
 {% block titre %}Compte {{ c.numero }}{% endblock %}
 {% block contenu %}
 {% set f = c.figure %}
+<form class="ligne">
+  <label>De l'heure <input type="number" name="du" min="0" value="{{ c.du if c.du is not none }}"{% if c.bornes %} placeholder="{{ c.bornes[0] }}"{% endif %}></label>
+  <label>à l'heure <input type="number" name="au" min="0" value="{{ c.au if c.au is not none }}"{% if c.bornes %} placeholder="{{ c.bornes[1] }}"{% endif %}></label>
+  <button class="discret">Appliquer la période</button>
+  {% if c.du is not none or c.au is not none %}<a href="{{ url_for('compte', numero=c.numero) }}">Tout l'historique</a>{% endif %}
+</form>
 <dl class="chiffres">
-  {% if not c.marchand %}<div><dt>Dernier solde connu</dt><dd>{{ c.solde|nombre if c.solde is not none }}</dd></div>{% endif %}
+  <div><dt>Opérations</dt><dd>{{ c.total|nombre }}</dd></div>
+  <div><dt>Moyenne par 24 h</dt><dd>{{ ('%.1f'|format(c.par_jour))|replace('.', ',') }}</dd></div>
+  <div><dt>Délai médian entre opérations</dt><dd>{{ '%g h'|format(c.delai) if c.delai is not none else 'Aucun' }}</dd></div>
+  <div><dt>Bénéficiaires différents</dt><dd>{{ c.beneficiaires|nombre }}</dd></div>
+  {% if not c.marchand %}<div><dt>Dernier solde connu</dt><dd>{{ c.solde|nombre if c.solde is not none else 'Aucun' }}</dd></div>{% endif %}
   <div><dt>Total entré</dt><dd>{{ c.recu|nombre }}</dd></div>
   <div><dt>Total sorti</dt><dd>{{ c.sorti|nombre }}</dd></div>
   <div><dt>Médiane des montants émis</dt><dd>{{ c.median|nombre if c.median is not none else 'Aucun' }}</dd></div>
@@ -58,6 +68,7 @@
     {% if not c.marchand %}<td class="nombre">{{ o.apres|montant }}</td>{% endif %}
     <td>{% if o.alerte %}<a href="{{ url_for('alerte', id_=o.alerte) }}">{{ o.alerte }}</a>{% endif %}</td></tr>
   {% endfor %}
+  {% if not c.operations %}<tr><td colspan="8">Aucune opération pendant cette période</td></tr>{% endif %}
   </tbody>
 </table></div>
 {% if c.total > c.operations|length %}<p><a href="{{ url_for('transactions', compte=c.numero) }}">Toutes les opérations</a></p>{% endif %}

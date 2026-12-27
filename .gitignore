@@ -18,3 +18,14 @@ __pycache__/
 # Secrets et configuration locale
 .env
 .claude/settings.local.json
+
+# Fichiers produits par LaTeX
+rapport/latex/*.aux
+rapport/latex/*.log
+rapport/latex/*.toc
+rapport/latex/*.lof
+rapport/latex/*.lot
+rapport/latex/*.out
+rapport/latex/*.synctex.gz
+rapport/latex/*.fls
+rapport/latex/*.fdb_latexmk

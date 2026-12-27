@@ -4,8 +4,8 @@ Il complète historique_alertes, qui suit la vie de chaque alerte. Une ligne n'e
 jamais modifiée ni effacée : des déclencheurs SQL l'interdisent.
 """
 ACTIONS = ("CONNEXION", "ECHEC_CONNEXION", "CONNEXION_BLOQUEE", "DECONNEXION", "ACCES_REFUSE",
-           "IMPORT_CSV", "SAISIE_TRANSACTION", "DECISION_ALERTE", "CREATION_UTILISATEUR",
-           "ACTIVATION", "DESACTIVATION", "CHANGEMENT_ROLE", "MOT_DE_PASSE")
+           "IMPORT_CSV", "SAISIE_TRANSACTION", "DECISION_ALERTE", "QUESTION_ASSISTANT", "ENVOI_NOTIFICATIONS",
+           "CREATION_UTILISATEUR", "ACTIVATION", "DESACTIVATION", "CHANGEMENT_ROLE", "MOT_DE_PASSE")
 
 
 def noter(conn, action, utilisateur_id=None, cible_id=None, details=None):

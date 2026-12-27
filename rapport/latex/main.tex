@@ -1,0 +1,920 @@
+% Rapport de projet de fin d'année
+% Compilation : pdflatex main.tex, trois fois (sommaire, renvois), ou Overleaf avec pdfLaTeX.
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage{microtype}
+\usepackage[top=2.5cm,bottom=2.5cm,left=2.8cm,right=2.4cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------- À vérifier ou à modifier
+\newcommand{\titreprojet}{Développement d'une plateforme intelligente de détection des fraudes
+  bancaires et de suivi des transactions suspectes par Intelligence Artificielle et analyse
+  temporelle des graphes transactionnels}
+\newcommand{\auteurA}{BOUMAZOUED Oumaima}
+\newcommand{\auteurB}{KAAOUACH Hiba}
+\newcommand{\encadrante}{Prof. ORCHI Houda}
+\newcommand{\annee}{2026 -- 2027}
+
+% ---------------------------------------------------------------- Mise en forme
+\graphicspath{{images/}}
+\definecolor{bleu}{RGB}{20,61,107}
+\definecolor{gris}{RGB}{90,98,110}
+\definecolor{fond}{RGB}{244,246,250}
+\onehalfspacing
+\setlength{\emergencystretch}{2em}
+\captionsetup{font=small,labelfont=bf}
+\titleformat{\chapter}[display]{\normalfont\bfseries\color{bleu}}
+  {\Large\chaptertitlename~\thechapter}{8pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{0pt}{24pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{bleu}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{0.8em}{}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gris}Rapport de PFA}
+\fancyhead[R]{\small\color{gris}\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{fond},frame=single,
+  rulecolor=\color{gris!40},breaklines=true,columns=fullflexible,keepspaces=true,
+  showstringspaces=false,aboveskip=10pt,belowskip=10pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.2}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\figurerapport}[4][width=\textwidth]{%
+  \begin{figure}[htbp]\centering\includegraphics[#1]{#2}\caption{#3}\label{fig:#4}\end{figure}}
+\newcommand{\chapitrelibre}[1]{\chapter*{#1}\addcontentsline{toc}{chapter}{#1}\markboth{#1}{#1}}
+\hypersetup{pdftitle={Plateforme intelligente de détection des fraudes bancaires},
+  pdfauthor={\auteurA, \auteurB}}
+
+\addto\captionsfrench{\def\tablename{Tableau}\def\bibname{Références}\def\listfigurename{Liste des figures}}
+\setcounter{tocdepth}{1}
+
+\begin{document}
+
+% ================================================================ Page de garde
+\begin{titlepage}
+\centering
+% Logo : déposer logo_ecole.png dans images/, puis retirer le signe % de la ligne suivante.
+%\includegraphics[height=2.2cm]{logo_ecole.png}\par\vspace{0.6cm}
+{\Large\bfseries École Marocaine des Sciences de l'Ingénieur (EMSI)\par}
+\vspace{0.3cm}
+{\large Intelligence Artificielle et Science des Données\par}
+\vspace{2.2cm}
+{\Large\scshape Rapport de Projet de Fin d'Année\par}
+\vspace{0.4cm}
+{\large Année universitaire \annee\par}
+\vspace{1.8cm}
+\rule{\textwidth}{1.2pt}\par\vspace{0.5cm}
+{\Large\bfseries\color{bleu}\sloppy\hyphenpenalty=10000\titreprojet\par}
+\vspace{0.4cm}\rule{\textwidth}{1.2pt}\par
+\vspace{2.2cm}
+\begin{minipage}[t]{0.48\textwidth}\raggedright
+{\bfseries Réalisé par :}\\[4pt]\auteurA\\\auteurB
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}\raggedleft
+{\bfseries Encadré par :}\\[4pt]\encadrante
+\end{minipage}
+\vfill
+\end{titlepage}
+
+\pagenumbering{roman}
+\setcounter{page}{2}
+
+\chapitrelibre{Remerciements}
+Au terme de ce travail, nous tenons à exprimer notre profonde gratitude à toutes les personnes qui
+ont contribué, de près ou de loin, à la réalisation de ce projet.
+
+Nous remercions tout particulièrement notre encadrante, \textbf{\encadrante}, pour sa
+disponibilité, ses conseils précieux et son suivi tout au long de ce projet.
+
+Nos remerciements vont également aux membres du jury, qui nous font l'honneur d'évaluer ce travail,
+ainsi qu'à l'ensemble du corps professoral de l'École Marocaine des Sciences de l'Ingénieur pour la
+qualité de la formation dispensée.
+
+Enfin, nous adressons nos sincères remerciements à nos familles et à nos amis pour leur soutien
+constant.
+
+\chapitrelibre{Résumé}
+Une transaction bancaire peut paraître légitime lorsqu'elle est examinée seule, et devenir suspecte
+une fois reliée à d'autres. Ce projet conçoit et réalise une plateforme web qui importe des
+transactions, repère celles qui paraissent frauduleuses et les présente à un analyste sous forme
+d'alertes expliquées.
+
+La détection combine un modèle d'apprentissage supervisé et cinq règles qui exploitent la
+chronologie des opérations et le graphe des comptes. Leurs résultats sont réunis dans un score de
+priorité. L'analyste examine ensuite l'alerte, visualise les relations entre les comptes, interroge
+un assistant conversationnel relié aux données, puis prend sa décision. Le client concerné reçoit
+une notification prudente par un canal simulé.
+
+Sur la période de test du jeu de données PaySim, le modèle retenu atteint une précision de 100~\%
+et un rappel de 98,6~\%. L'analyse montre toutefois que ce résultat tient surtout à une
+particularité de ces données simulées, où presque toutes les fraudes vident exactement le compte.
+Les règles couvrent des comportements que le modèle ne voit pas : fractionnement, circuit et montant
+inhabituel. Le fonctionnement est vérifié par 102~tests automatiques, dont 15~tests fonctionnels.
+
+\medskip\noindent\textbf{Mots-clés :} fraude bancaire, apprentissage automatique, graphes
+transactionnels, analyse temporelle, assistant conversationnel.
+
+\begin{otherlanguage}{english}
+\chapitrelibre{Abstract}
+A banking transaction may look legitimate on its own and become suspicious once it is linked to
+others. This project designs and builds a web platform that imports transactions, identifies those
+that appear fraudulent and presents them to an analyst as explained alerts.
+
+Detection combines a supervised learning model with five rules based on the order of operations and
+the graph of accounts. Their results are merged into a priority score. The analyst then reviews the
+alert, explores the relations between accounts, questions a conversational assistant connected to
+the data, and makes the decision. The customer concerned receives a cautious notification through a
+simulated channel.
+
+On the test period of the PaySim dataset, the selected model reaches 100\% precision and 98.6\%
+recall. Our analysis shows, however, that this result mostly comes from a feature of the simulated
+data, in which nearly all frauds empty the account exactly. The rules cover behaviours the model
+does not see: structuring, circular transfers and unusual amounts. The platform is verified by
+102~automated tests, including 15~functional tests.
+
+\medskip\noindent\textbf{Keywords:} banking fraud, machine learning, transaction graphs, temporal
+analysis, conversational assistant.
+\end{otherlanguage}
+
+\begingroup
+\singlespacing
+\tableofcontents
+\listoffigures
+\addcontentsline{toc}{chapter}{\listfigurename}
+\endgroup
+
+\chapitrelibre{Liste des abréviations}
+\noindent
+\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule
+\textbf{Abréviation} & \textbf{Signification}\\
+\midrule
+API & Interface de programmation (\emph{Application Programming Interface})\\
+AUC-PR & Aire sous la courbe précision-rappel (\emph{Area Under the Precision-Recall Curve})\\
+CSRF & Falsification de requête intersites (\emph{Cross-Site Request Forgery})\\
+CSV & Valeurs séparées par des virgules (\emph{Comma-Separated Values})\\
+GNN & Réseau de neurones sur graphes (\emph{Graph Neural Network})\\
+IA & Intelligence artificielle\\
+SMTP & Protocole d'envoi des courriels (\emph{Simple Mail Transfer Protocol})\\
+SQL & Langage de requête structuré (\emph{Structured Query Language})\\
+UML & Langage de modélisation unifié (\emph{Unified Modeling Language})\\
+XGBoost & \emph{eXtreme Gradient Boosting}\\
+\bottomrule
+\end{tabularx}
+
+\cleardoublepage
+\pagenumbering{arabic}
+
+% ================================================================ Introduction
+\chapitrelibre{Introduction}
+La digitalisation des services bancaires a profondément transformé la manière dont les clients
+effectuent leurs opérations. Paiements par carte, virements instantanés, applications mobiles et
+commerce en ligne génèrent chaque jour un volume considérable de transactions. Cette évolution
+améliore le confort des clients, mais elle élargit aussi le terrain d'action des fraudeurs, dont les
+méthodes deviennent plus rapides et s'appuient souvent sur plusieurs comptes.
+
+Les systèmes de détection traditionnels examinent en général chaque transaction isolément. Or, la
+fraude se révèle souvent dans l'enchaînement : plusieurs comptes qui en alimentent un même, vidé
+aussitôt après, ou une somme qui revient à son point de départ. Il faut donc considérer ensemble les
+caractéristiques d'une opération, les relations entre les comptes et leur évolution dans le temps.
+
+Détecter ne suffit pas. Un analyste doit comprendre pourquoi une opération est signalée, disposer
+des éléments pour enquêter et rester maître de la décision. Notre projet répond à ce double besoin :
+il s'agit de concevoir et de réaliser une plateforme qui repère les transactions suspectes, les
+explique et accompagne leur traitement.
+
+Ce rapport comporte trois chapitres. Le premier présente le contexte général, la problématique et les
+approches existantes. Le deuxième est consacré à la modélisation et à la conception : besoins,
+architecture, diagrammes UML, données et méthodes de détection. Le troisième décrit la plateforme
+réalisée, puis les tests, les résultats et leurs limites. Une conclusion générale propose enfin des
+perspectives.
+
+% ================================================================ Chapitre 1
+\chapter{Introduction et contexte général}
+\section{Introduction}
+Ce chapitre présente le cadre du projet : la fraude bancaire, les limites des contrôles habituels, la
+problématique et les objectifs. Il passe ensuite en revue les approches existantes et situe nos choix.
+
+\section{Contexte général de la fraude bancaire}
+\subsection{La fraude bancaire : formes et évolution}
+La fraude bancaire regroupe les actes visant à obtenir illégitimement des fonds ou des informations
+financières. Elle prend des formes variées :
+\begin{itemize}
+  \item la fraude par carte, avec des données volées ou clonées ;
+  \item l'hameçonnage et l'usurpation d'identité, qui trompent le client pour accéder à son compte ;
+  \item la prise de contrôle d'un compte, souvent suivie de son vidage ;
+  \item les virements obtenus par manipulation ;
+  \item le blanchiment, qui dissimule l'origine des fonds en les faisant circuler entre des comptes.
+\end{itemize}
+Ces fraudes évoluent sans cesse et s'organisent souvent en réseau, notamment au moyen de comptes
+intermédiaires appelés \emph{comptes mules}.
+
+\subsection{Enjeux}
+La fraude entraîne des pertes directes, mais aussi des frais d'enquête, des remboursements et une
+perte de confiance. Les établissements doivent surveiller les opérations suspectes, en particulier
+pour lutter contre le blanchiment, tout en protégeant les données personnelles. Au Maroc, la
+loi~09-08 encadre ce dernier point.
+
+\subsection{Limites des contrôles traditionnels}
+Les systèmes fondés uniquement sur des seuils présentent plusieurs limites :
+\begin{itemize}
+  \item ils sont statiques et doivent être ajustés à chaque nouveau procédé ;
+  \item un fraudeur qui devine les seuils peut les contourner ;
+  \item ils peuvent produire de nombreuses fausses alertes, qui mobilisent les analystes ;
+  \item ils examinent chaque transaction sans tenir compte de ses liens avec les autres.
+\end{itemize}
+
+\subsection{Apport des graphes et du temps}
+Un ensemble de transactions se représente naturellement par un graphe orienté $G=(V,E)$ : les sommets
+$V$ sont les comptes et les arcs $E$ sont les transactions, avec leur montant, leur type et leur
+date. Cette représentation rend visibles des structures telles que la convergence vers un compte ou
+la circulation en boucle. La dimension temporelle est tout aussi importante : huit virements vers un
+même compte n'ont pas le même sens s'ils s'étalent sur un an ou sur deux heures.
+
+\section{Problématique}
+La problématique du projet, posée par le cahier des charges~\cite{cdc}, est la suivante :
+\begin{quote}\itshape
+Comment concevoir et développer une plateforme intelligente capable de détecter les transactions
+bancaires potentiellement frauduleuses, d'identifier des comportements suspects à partir de l'analyse
+temporelle des graphes transactionnels et de faciliter leur interprétation grâce à un assistant
+conversationnel fondé sur l'Intelligence Artificielle ?
+\end{quote}
+Elle soulève plusieurs questions :
+\begin{enumerate}
+  \item Quelles informations, disponibles avant une transaction, permettent d'estimer son risque ?
+  \item Qu'apportent les relations entre comptes et la chronologie par rapport à un modèle qui juge
+        chaque transaction séparément ?
+  \item Comment évaluer un modèle quand les fraudes ne représentent que 0,13~\% des opérations ?
+  \item Comment présenter un résultat pour qu'un analyste puisse le comprendre et le vérifier ?
+  \item Comment utiliser un modèle de langage sans qu'il invente des faits ni décide à la place de
+        l'analyste ?
+\end{enumerate}
+
+\section{Objectifs}
+Le projet vise à couvrir toute la chaîne, de l'import des données à la décision :
+\begin{itemize}
+  \item importer et contrôler des transactions ;
+  \item détecter les opérations suspectes par un modèle, des règles temporelles et des règles de
+        graphe ;
+  \item produire des alertes classées par priorité et accompagnées de leurs motifs ;
+  \item visualiser les relations entre comptes et l'évolution d'un compte ;
+  \item proposer un assistant conversationnel relié aux données de la plateforme ;
+  \item notifier le client concerné, par un canal simulé ou de test ;
+  \item appliquer des droits selon le profil et tracer les opérations importantes.
+\end{itemize}
+Trois principes ont guidé nos choix : \textbf{expliquer} chaque alerte, \textbf{laisser la décision à
+l'analyste} et \textbf{conserver la trace} des actions.
+
+\section{Démarche}
+Le travail a suivi six étapes : analyse du cahier des charges et conception, exploration des données,
+entraînement des modèles, écriture des règles et du moteur d'alertes, développement de l'application,
+puis tests et documentation. Le code est versionné avec Git depuis le début, et chaque scénario du
+cahier des charges dispose d'une démonstration exécutable.
+
+\section{Approches existantes}
+\subsection{Règles métier}
+Une règle décrit explicitement un comportement, par exemple plusieurs virements rapprochés sous un
+plafond. Elle est facile à expliquer et ne demande pas de données étiquetées. En contrepartie, elle
+ne reconnaît que ce qui a été prévu et dépend du choix de ses seuils.
+
+\subsection{Apprentissage supervisé}
+Un modèle supervisé apprend à partir de transactions déjà étiquetées. La régression logistique
+combine linéairement les variables et reste facile à interpréter. Les arbres renforcés, comme
+XGBoost~\cite{xgboost}, représentent des relations plus complexes et obtiennent souvent de très bons
+résultats sur des données tabulaires. Ces modèles ne reconnaissent bien que les fraudes qui
+ressemblent à celles de l'apprentissage.
+
+\subsection{Détection d'anomalies}
+Les méthodes non supervisées cherchent les opérations qui s'écartent de l'ordinaire, sans étiquettes.
+Une opération rare n'est cependant pas forcément frauduleuse, ce qui peut multiplier les fausses
+alertes.
+
+\subsection{Apprentissage sur graphes}
+Les réseaux de neurones sur graphes (GNN) apprennent à la fois des attributs et des relations.
+Weber et al.~\cite{weber} les ont expérimentés pour repérer des transactions illicites en Bitcoin.
+D'autres architectures, comme les \emph{Temporal Graph Networks}~\cite{tgn}, intègrent l'évolution du
+graphe. Ces méthodes demandent des données où les comptes entretiennent de vraies relations, et leurs
+décisions sont plus difficiles à expliquer.
+
+\section{Difficultés propres à la fraude}
+\subsection{Déséquilibre des classes}
+Un modèle qui déclarerait toutes les transactions normales aurait ici une exactitude de 99,87~\%,
+sans trouver aucune fraude. L'exactitude est donc trompeuse. Nous utilisons la précision, le rappel et
+leur moyenne harmonique, le score F1 :
+\begin{equation}
+\text{Précision}=\frac{VP}{VP+FP},\qquad
+\text{Rappel}=\frac{VP}{VP+FN},\qquad
+F_1=\frac{2\,VP}{2\,VP+FP+FN}
+\end{equation}
+où $VP$, $FP$ et $FN$ désignent les vrais positifs, les faux positifs et les faux négatifs. Nous y
+ajoutons l'aire sous la courbe précision-rappel, plus informative que la courbe ROC sur des classes
+déséquilibrées~\cite{saito}.
+
+\subsection{Fuite d'information}
+Il y a fuite d'information lorsque l'évaluation utilise une donnée qui ne serait pas disponible au
+moment de la décision~\cite{leakage}. Le solde d'un compte \emph{après} la transaction en est un
+exemple. Un découpage aléatoire peut aussi mêler le futur au passé. Les conditions d'évaluation
+doivent se rapprocher de l'usage réel, où l'on prédit toujours l'avenir à partir du
+passé~\cite{dalpozzolo}.
+
+\section{Assistants conversationnels}
+Un grand modèle de langage rédige des réponses fluides, mais peut produire des affirmations fausses.
+Pour l'ancrer dans des faits, on peut lui donner accès à des outils : il demande une information, le
+programme la fournit, puis il rédige sa réponse. Cette alternance entre raisonnement et action a
+notamment été étudiée dans l'approche ReAct~\cite{react}. Elle limite les inventions sans les
+supprimer.
+
+\section{Positionnement du projet}
+Nous avons choisi une approche hybride, résumée dans le tableau~\ref{tab:choix}.
+\begin{table}[H]\centering\small
+\caption{Approches étudiées et décisions}\label{tab:choix}
+\begin{tabularx}{\textwidth}{@{}L{3.6cm}L{2.1cm}Y@{}}
+\toprule
+\textbf{Approche} & \textbf{Décision} & \textbf{Raison}\\
+\midrule
+Régression logistique & Retenue & Simple, rapide et explicable ; à égalité avec XGBoost sur la validation\\
+XGBoost & Comparé & Référence solide sur des données tabulaires\\
+Règles temporelles et de graphe & Retenues & Décrivent des comportements absents des fraudes étiquetées\\
+Détection d'anomalies & Non retenue & Alertes difficiles à justifier auprès de l'analyste\\
+GNN & Non réalisés & Trop peu de relations exploitables dans PaySim (section~\ref{sec:relations})\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Conclusion du chapitre}
+Le besoin dépasse la seule classification de transactions : il s'agit d'aider un analyste à comprendre
+et à décider. Aucune méthode n'y répond seule. Nous combinons un modèle, qui apprend des fraudes connues,
+et des règles, qui décrivent des comportements de groupe. Le chapitre suivant présente la conception
+de la plateforme qui les réunit.
+
+% ================================================================ Chapitre 3
+\chapter{Modélisation et conception}
+\section{Introduction}
+Ce chapitre identifie les acteurs et les besoins, puis présente l'architecture, les diagrammes UML et
+la base de données. Il décrit ensuite le jeu de données, les modèles comparés, les règles et le calcul
+du score.
+
+\section{Acteurs}
+\begin{itemize}
+  \item \textbf{L'analyste} importe ou saisit des transactions, examine les alertes, interroge
+        l'assistant et décide.
+  \item \textbf{L'administrateur} gère les comptes et les rôles, suit les imports et les envois de
+        notifications, et consulte le journal d'activité. Il n'accède pas au détail des alertes.
+  \item \textbf{Le client bancaire} est un destinataire externe : il reçoit une notification, sans
+        compte sur la plateforme.
+\end{itemize}
+
+\section{Besoins}
+\subsection{Besoins fonctionnels}
+Le cahier des charges définit neuf scénarios, repris dans le tableau~\ref{tab:scenarios}.
+\begin{table}[htbp]\centering\small
+\caption{Scénarios fonctionnels attendus}\label{tab:scenarios}
+\begin{tabularx}{\textwidth}{@{}clY@{}}
+\toprule
+\textbf{N°} & \textbf{Scénario} & \textbf{Résultat attendu}\\
+\midrule
+1 & Import des transactions & Données contrôlées et disponibles pour l'analyse\\
+2 & Transaction suspecte & Résultat accompagné du niveau de risque\\
+3 & Relations entre comptes & Comptes concernés et interactions\\
+4 & Activité inhabituelle & Évolution d'un compte sur une période\\
+5 & Traitement d'une alerte & Observation, statut et historique\\
+6 & Investigation assistée & Réponse contextualisée de l'assistant\\
+7 & Statistiques & Indicateurs, tendances et répartition des alertes\\
+8 & Contrôle des accès & Refus d'une fonctionnalité non autorisée\\
+9 & Notification du client & Message envoyé par un canal de test et tracé\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Besoins non fonctionnels}
+\begin{itemize}
+  \item \textbf{Sécurité :} authentification, droits selon le profil, contrôle des données reçues.
+  \item \textbf{Traçabilité :} historique des alertes et journal d'activité.
+  \item \textbf{Fiabilité :} une erreur ou une panne d'envoi ne doit pas faire perdre une alerte.
+  \item \textbf{Lisibilité :} graphes limités à l'essentiel et motifs rédigés en clair.
+  \item \textbf{Reproductibilité :} dépendances identifiées, tests et démonstrations exécutables.
+\end{itemize}
+
+\subsection{Cas d'utilisation}
+La figure~\ref{fig:uc} résume les interactions. L'entraînement d'un modèle se fait en ligne de
+commande ; le modèle produit devient actif à l'analyse suivante.
+\figurerapport[width=0.92\textwidth]{cas_utilisation.png}{Diagramme de cas d'utilisation}{uc}
+
+\section{Architecture logicielle}
+L'application est organisée en quatre parties (figure~\ref{fig:archi}) : l'interface, les services
+applicatifs, l'analyse et les données. Chaque responsabilité a son module, ce qui permet de tester
+les règles, le score ou l'assistant séparément.
+\figurerapport{architecture.png}{Architecture logicielle}{archi}
+
+\section{Modélisation UML}
+\subsection{Diagramme de classes}
+La figure~\ref{fig:classes} présente les principales entités. Une alerte regroupe une ou plusieurs
+transactions et conserve son historique ; elle peut déclencher une notification au plus.
+\figurerapport{classes.png}{Diagramme de classes}{classes}
+
+\subsection{De la transaction à la décision}
+La figure~\ref{fig:activite} décrit le processus complet. Les données sont contrôlées, puis
+analysées par le modèle et par les règles. Une alerte n'est créée que si un cas est suspect, et la
+décision finale appartient toujours à l'analyste.
+\begin{figure}[p]\centering
+\includegraphics[height=0.88\textheight]{activite_detection_alerte.png}
+\caption{Diagramme d'activité : de la transaction à la décision}\label{fig:activite}\end{figure}
+
+\subsection{Diagrammes de séquence}
+La figure~\ref{fig:seqsoumettre} montre le traitement d'une transaction saisie. Elle est validée,
+enregistrée, évaluée par le modèle actif puis par les règles.
+\figurerapport[width=0.88\textwidth]{sequence_soumettre_transaction.png}{Séquence : soumettre une transaction}{seqsoumettre}
+
+Lors du traitement d'une alerte (figure~\ref{fig:seqtraiter}), la mise à jour n'a lieu que si l'alerte
+est encore nouvelle. Deux analystes ne peuvent donc pas décider en même temps de la même alerte.
+\figurerapport[width=0.9\textwidth]{sequence_traiter_alerte.png}{Séquence : traiter une alerte}{seqtraiter}
+
+Pour l'assistant (figure~\ref{fig:seqassistant}), le modèle de langage n'accède jamais directement à la
+base : il demande un outil, que le programme contrôle puis exécute en lecture seule.
+\figurerapport[width=0.92\textwidth]{sequence_interroger_assistant.png}{Séquence : interroger l'assistant}{seqassistant}
+
+La notification (figure~\ref{fig:seqnotifier}) est enregistrée dans la même transaction SQL que
+l'alerte, mais envoyée ensuite. Une panne de messagerie ne bloque donc pas l'analyse.
+\figurerapport[width=0.88\textwidth]{sequence_notifier_client.png}{Séquence : notifier le client}{seqnotifier}
+
+\section{Conception des données}
+Le schéma relationnel (figure~\ref{fig:schema}) sépare les transactions, les prédictions et les
+alertes. Une prédiction est liée au modèle qui l'a produite, ce qui permet de savoir d'où vient un
+résultat après un changement de modèle. L'historique des alertes ajoute une ligne par événement, et
+la base refuse toute modification ou suppression dans le journal d'activité.
+\figurerapport{schema_base.png}{Schéma relationnel de la base}{schema}
+
+\section{Jeu de données PaySim}
+PaySim~\cite{paysim} simule des paiements mobiles. La version utilisée~\cite{kaggle} contient
+6~362~620 transactions sur 743~heures, soit environ 31~jours. Chaque ligne donne une heure simulée
+(\code{step}), un type d'opération, un montant, les comptes émetteur et destinataire, leurs soldes
+avant et après, et une étiquette de fraude. Ce choix se justifie par la présence de relations entre
+comptes, d'une chronologie et d'étiquettes. Les données étant simulées, elles n'exposent aucune
+information personnelle.
+
+\section{Analyse exploratoire}
+\subsection{Un très fort déséquilibre}
+Le jeu contient 8~213 fraudes, soit 0,13~\% des transactions (figure~\ref{fig:desequilibre}).
+\figurerapport[width=0.82\textwidth]{01_desequilibre_classes.png}{Répartition des transactions normales et frauduleuses}{desequilibre}
+
+\subsection{Des fraudes limitées à deux types d'opération}
+Les fraudes n'apparaissent que dans les virements (\code{TRANSFER}) et les retraits
+(\code{CASH_OUT}), comme le montre la figure~\ref{fig:types}. Les modèles se limitent donc à ces deux
+types, soit 2~770~409 transactions.
+\figurerapport{02_fraude_par_type.png}{Transactions et taux de fraude par type d'opération}{types}
+
+\subsection{Montants}
+Les montants frauduleux sont plus élevés : leur médiane est de 442~290, contre 171~034 pour les
+opérations normales de même type (figure~\ref{fig:montants}). Les distributions se recouvrent
+toutefois largement : le montant seul ne suffit pas.
+\figurerapport[width=0.92\textwidth]{03_distribution_montants.png}{Distribution des montants (TRANSFER et CASH\_OUT)}{montants}
+
+\subsection{Un effet horaire artificiel}
+Le nombre de fraudes reste stable alors que l'activité normale chute la nuit
+(figure~\ref{fig:heures}). Le taux de fraude y dépasse donc 20~\%. Cet effet vient du simulateur ;
+nous avons écarté l'heure des variables pour que le modèle ne s'appuie pas sur lui.
+\figurerapport[width=0.82\textwidth]{04_profil_horaire.png}{Activité et fraude selon l'heure simulée}{heures}
+
+\subsection{Le constat décisif}\label{sec:constat}
+Dans 97,6~\% des fraudes, le montant est exactement égal au solde du compte. Ce n'est presque jamais
+le cas des opérations normales (figure~\ref{fig:vides}). Cette régularité facilite la détection dans
+PaySim, mais elle ne se retrouverait pas forcément dans de vraies données. Elle guide toute la lecture
+de nos résultats.
+\figurerapport[width=0.82\textwidth]{05_comptes_vides.png}{Part des opérations qui vident exactement le compte}{vides}
+
+\subsection{Peu de relations entre comptes}\label{sec:relations}
+Parmi les comptes émetteurs, 99,85~\% n'émettent qu'une seule opération. Surtout, seuls 1~769 comptes,
+sur plus de neuf millions, sont à la fois émetteurs et destinataires. Les chaînes de transferts sont
+donc presque absentes, ce qui limite fortement l'intérêt d'un GNN sur ces données. C'est aussi pourquoi des
+cas ont été simulés pour vérifier les règles de graphe.
+
+\section{Fichier de démonstration}
+Le fichier de démonstration compte 5~245 lignes : 4~950 transactions tirées de PaySim, dont
+50~fraudes, et 295 lignes simulées. Celles-ci forment 50~cas, soit dix pour chacun des cinq
+comportements recherchés, avec leur historique. Ce fichier ne sert ni à entraîner ni à évaluer le
+modèle.
+
+\section{Préparation des données}
+\subsection{Variables}
+Six variables sont calculées, toutes connues avant l'exécution de la transaction :
+\begin{itemize}
+  \item le type d'opération (virement ou retrait) ;
+  \item le logarithme du montant, du solde de l'émetteur et du solde du destinataire ;
+  \item un indicateur «~l'opération vide exactement le compte~» ;
+  \item un indicateur «~le montant dépasse le solde~».
+\end{itemize}
+Les nouveaux soldes, l'heure, les numéros de compte et l'indicateur \code{isFlaggedFraud} sont exclus.
+Le même code calcule les variables à l'entraînement et dans l'application, ce qui évite tout écart
+entre les deux.
+
+\subsection{Découpage chronologique}
+Les données sont découpées dans l'ordre du temps (tableau~\ref{tab:decoupage}). Une même heure n'est
+jamais partagée entre deux parties, et le test est toujours postérieur à l'apprentissage.
+\begin{table}[htbp]\centering\small
+\caption{Découpage chronologique}\label{tab:decoupage}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Partie} & \textbf{Heures} & \textbf{Transactions} & \textbf{Fraudes} & \textbf{Taux}\\
+\midrule
+Entraînement & 1 à 323 & 1~951~895 & 3~643 & 0,19~\%\\
+Validation & 324 à 377 & 410~437 & 560 & 0,14~\%\\
+Test & 378 à 743 & 408~077 & 4~010 & 0,98~\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+Le taux de fraude est plus élevé dans la période de test. Les performances sont donc mesurées dans des
+conditions différentes de celles de l'apprentissage.
+
+\section{Modèles comparés}
+Quatre méthodes sont évaluées :
+\begin{enumerate}
+  \item une \textbf{règle de référence} : signaler si le montant est égal au solde ;
+  \item une \textbf{régression logistique}, après normalisation des variables ;
+  \item \textbf{XGBoost}, limité à 400~arbres de profondeur~5, avec arrêt anticipé sur la validation ;
+  \item \textbf{XGBoost sans le solde de l'émetteur}, pour mesurer la dépendance à cette information.
+\end{enumerate}
+Les modèles sont entraînés avec scikit-learn~\cite{sklearn} et XGBoost~\cite{xgboost}. Le seuil de
+décision est celui qui maximise le score F1 \emph{sur la validation}. La règle de choix, fixée avant
+de lire le test, est de prendre le meilleur modèle sur la validation et, à égalité, le plus simple.
+
+\section{Règles temporelles et de graphe}
+Cinq règles parcourent les opérations dans l'ordre du temps (tableau~\ref{tab:regles}). Aucune
+n'utilise l'étiquette de fraude.
+\begin{table}[htbp]\centering\small
+\caption{Règles de détection}\label{tab:regles}
+\begin{tabularx}{\textwidth}{@{}L{3.1cm}L{2.1cm}Y@{}}
+\toprule
+\textbf{Règle} & \textbf{Nature} & \textbf{Condition}\\
+\midrule
+Compte vidé & Temporelle & Tout le solde est viré, puis au moins 90~\% sont retirés en 2~h par le destinataire\\
+Fractionnement & Temporelle & Au moins 5 virements de moins de 10~000 vers un même compte en 24~h, pour au moins 10~000 au total\\
+Montant inhabituel & Temporelle & Montant supérieur à 10~fois la médiane du compte, avec au moins 5 opérations passées et 10~000 au minimum\\
+Compte mule & Graphe & Au moins 4 émetteurs en 24~h, puis au moins 80~\% des fonds ressortent\\
+Circuit & Graphe & L'argent revient au départ en 24~h, après 3 à 5 virements\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Score et niveaux de risque}
+Chaque règle a un poids $r$ (tableau~\ref{tab:poids}), choisi selon la gravité du comportement. Le
+poids $m$ du modèle vaut 0 sous son seuil $s$, puis augmente de 0,5 à 1 avec la probabilité $p$ :
+\begin{equation}
+m=\begin{cases}0 & \text{si } p<s\\[2pt] 0{,}5+0{,}5\,\dfrac{p-s}{1-s} & \text{sinon}\end{cases}
+\end{equation}
+Le score combine les deux signaux :
+\begin{equation}
+\text{score}=100\times\bigl(1-(1-r)(1-m)\bigr)
+\end{equation}
+Deux signaux d'accord donnent ainsi une priorité plus élevée qu'un seul. Par exemple, un circuit
+($r=0{,}70$) que le modèle ne signale pas ($m=0$) obtient 70.
+\begin{table}[htbp]\centering\small
+\caption{Poids des règles et niveaux de risque}\label{tab:poids}
+\begin{tabular}{@{}lr@{\hspace{1.6cm}}ll@{}}
+\toprule
+\textbf{Règle} & \textbf{Poids} & \textbf{Niveau} & \textbf{Score}\\
+\midrule
+Compte vidé, compte mule & 0,80 & Élevé & 80 et plus\\
+Circuit & 0,70 & Moyen & de 60 à 79\\
+Fractionnement & 0,60 & Faible & moins de 60\\
+Montant inhabituel & 0,50 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ce score est un ordre de priorité et \textbf{non une probabilité de fraude}. Les poids sont des choix
+métier, à ajuster avec les décisions des analystes.
+
+\section{Explication des alertes}
+Chaque alerte est accompagnée d'un motif en clair. Pour une règle, il cite les comptes, les montants
+et les délais. Pour le modèle, il reprend les variables qui ont le plus contribué à la décision ; dans
+une régression logistique, cette contribution est le produit de la variable normalisée par son
+coefficient.
+
+\section*{Conclusion du chapitre}
+La conception sépare clairement les responsabilités et place l'analyste au centre de la décision. Le
+modèle et les règles sont complémentaires : l'un apprend des fraudes étiquetées, les autres
+décrivent des comportements de groupe. Le chapitre suivant présente l'application réalisée et ses résultats.
+
+% ================================================================ Chapitre 5
+\chapter{Réalisation et tests}
+\section{Introduction}
+Ce chapitre présente les technologies utilisées et les principales fonctionnalités de l'application. Il
+expose ensuite les performances de détection, les tests de la plateforme et leurs limites.
+
+\section{Technologies}
+\begin{table}[htbp]\centering\small
+\caption{Technologies retenues}\label{tab:techno}
+\begin{tabularx}{\textwidth}{@{}L{4.1cm}Y@{}}
+\toprule
+\textbf{Outil} & \textbf{Usage et justification}\\
+\midrule
+Python 3.12 & Langage unique pour l'analyse et l'application\\
+Flask, Jinja & Application web légère, pages produites par le serveur\\
+SQLite & Base relationnelle sans serveur, suffisante pour une démonstration locale\\
+pandas, scikit-learn, XGBoost & Préparation des données et modèles\\
+SVG & Graphes et courbes dessinés par l'application, sans bibliothèque externe\\
+OpenRouter & Accès à un modèle de langage, interchangeable\\
+pytest & Tests automatiques\\
+PlantUML, Git & Diagrammes et suivi des versions\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Import et contrôle des données}
+L'analyste importe un fichier CSV de 20~Mo au plus ou saisit une transaction. Un fichier sans les
+colonnes obligatoires est refusé en entier. Une ligne invalide, par exemple avec un montant négatif,
+est écartée et inscrite avec sa raison dans un rapport téléchargeable. Un fichier déjà importé est
+reconnu par son empreinte et refusé. L'analyse démarre aussitôt après l'import ; elle peut être
+relancée sans créer d'alerte en double.
+
+\section{Tableau de bord}
+Le tableau de bord (figure~\ref{fig:tdb}) donne le nombre de transactions, l'état des alertes, leur
+répartition par type et leur évolution par jour simulé. L'analyste y voit aussi les alertes à traiter
+en premier.
+\figurerapport{tableau_de_bord.png}{Tableau de bord de l'analyste}{tdb}
+
+\section{Examen d'une alerte}
+La page d'une alerte réunit le score, les facteurs explicatifs et la décision
+(figure~\ref{fig:alerte}). Dans cet exemple, le compte a reçu 468~908 de huit émetteurs en deux
+heures, puis la même somme en est ressortie.
+\figurerapport{alerte.png}{Alerte «~compte mule~» : score, facteurs et décision}{alerte}
+
+Le sous-graphe de l'alerte (figure~\ref{fig:graphe}) rend ce comportement immédiatement visible. Pour
+rester lisible, il se limite aux flux de l'alerte et à dix autres opérations des mêmes comptes au
+plus. Chaque compte mène à sa page.
+\figurerapport[width=0.86\textwidth]{graphe.png}{Sous-graphe : huit émetteurs, puis un retrait}{graphe}
+
+L'analyste confirme ou rejette l'alerte, avec une note. La décision est définitive ; son auteur et sa
+date sont conservés dans l'historique.
+
+\section{Évolution d'un compte}
+La page d'un compte (figure~\ref{fig:compte}) présente l'évolution du solde et des montants. L'analyste
+choisit une période ; le nombre d'opérations, leur moyenne par 24~heures, le délai médian et le nombre
+de bénéficiaires sont recalculés. Ici, après de petits paiements, le compte vire 444~755, contre une
+médiane de 953 auparavant.
+\begin{figure}[htbp]\centering
+\includegraphics[height=0.62\textheight,width=\textwidth,keepaspectratio]{compte.png}
+\caption{Évolution d'un compte et indicateurs temporels}\label{fig:compte}\end{figure}
+
+\section{Assistant conversationnel}
+\subsection{Fonctionnement}
+L'assistant répond à des questions en langage naturel (figure~\ref{fig:assistant}). Le modèle de
+langage dispose de cinq outils : vue d'ensemble, recherche d'alertes, détail d'une alerte, activité
+d'un compte et règles de détection. Le programme contrôle chaque demande avant de l'exécuter.
+\figurerapport{assistant.png}{Réponse de l'assistant sur une alerte}{assistant}
+
+\subsection{Fiabilité}
+Plusieurs mesures limitent les erreurs :
+\begin{itemize}
+  \item les consignes interdisent de citer un chiffre qui ne vient pas d'un outil ;
+  \item les alertes et les comptes existants cités deviennent des liens, faciles à vérifier ;
+  \item aucun outil ne permet d'écrire : l'assistant ne peut ni confirmer ni rejeter une alerte ;
+  \item le journal enregistre les outils utilisés, sans conserver la question ni la réponse.
+\end{itemize}
+Lors d'un essai réel, l'assistant a refusé de confirmer une alerte à la place de l'analyste, comme
+prévu. Il a en revanche ajouté une devise absente des données. Nous avons précisé ses consignes, et
+l'erreur n'est pas réapparue lors de l'essai suivant. Cet exemple montre que la vérification humaine
+reste nécessaire.
+
+\section{Notification du client}
+Une notification est créée lorsqu'une alerte atteint un score de 80 \emph{et} que le titulaire du
+compte paraît victime. Le titulaire d'un compte mule, d'un circuit ou d'un fractionnement n'est pas
+prévenu : il est peut-être l'auteur, et le message l'alerterait de l'enquête.
+
+Le message indique une opération inhabituelle, précise qu'aucune fraude n'est confirmée et ne montre
+que les quatre derniers caractères du compte. Par défaut, l'envoi est simulé vers une adresse fictive.
+Un vrai courriel ne peut partir que vers une boîte de test. L'analyste consulte chaque message et son
+état d'envoi (figure~\ref{fig:notifications}) ; l'administrateur peut relancer un envoi échoué.
+\figurerapport{notifications.png}{Suivi des notifications}{notifications}
+
+\section{Sécurité}
+\begin{itemize}
+  \item \textbf{Mots de passe :} hachés avec scrypt ; compte bloqué après cinq échecs en
+        15~minutes.
+  \item \textbf{Sessions :} fermées après 30~minutes d'inactivité ; un changement de rôle ou une
+        désactivation prend effet immédiatement.
+  \item \textbf{Droits :} vérifiés sur chaque page, et tout refus est inscrit au journal.
+  \item \textbf{Formulaires :} protégés contre les attaques CSRF.
+  \item \textbf{Secrets :} la clé de l'assistant et les identifiants de messagerie restent dans un
+        fichier local, exclu de Git.
+\end{itemize}
+
+\section{Performances des modèles}
+Le tableau~\ref{tab:resultats} donne les résultats sur la période de test, jamais utilisée pour
+l'apprentissage ni pour le choix du seuil.
+\begin{table}[htbp]\centering\small
+\caption{Résultats sur la période de test (4~010 fraudes)}\label{tab:resultats}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Méthode} & \textbf{Précision} & \textbf{Rappel} & \textbf{F1} & \textbf{AUC-PR}\\
+\midrule
+Règle : montant = solde & 100~\% & 97,2~\% & 98,6~\% & --\\
+\textbf{Régression logistique} & \textbf{100~\%} & \textbf{98,6~\%} & \textbf{99,3~\%} & \textbf{0,997}\\
+XGBoost & 100~\% & 99,7~\% & 99,8~\% & 0,999\\
+XGBoost sans solde de l'émetteur & 98,1~\% & 16,8~\% & 28,7~\% & 0,434\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Choix du modèle}
+La régression logistique et XGBoost obtiennent tous deux un score parfait sur la validation.
+Conformément à la règle fixée, nous avons retenu la plus simple. XGBoost est légèrement meilleur sur
+le test, mais modifier notre choix après avoir vu ce résultat aurait faussé l'évaluation.
+
+\subsection{Analyse des erreurs}
+La régression logistique ne produit aucune fausse alerte et manque 57~fraudes sur 4~010. Elles se
+répartissent en trois groupes :
+\begin{itemize}
+  \item \textbf{41 virements de 10~millions}, montant maximal observé pour les fraudes : le compte
+        n'est pas entièrement vidé, car son solde dépasse ce montant ;
+  \item \textbf{13 retraits d'un montant nul}, qui ne vident rien ;
+  \item \textbf{3 virements} d'un montant inférieur au solde.
+\end{itemize}
+Toutes les fraudes manquées s'écartent donc du schéma «~le compte est vidé exactement~».
+
+\subsection{Interprétation}
+Ces chiffres doivent être lus avec prudence. Une règle d'une seule ligne atteint déjà 97,2~\% de
+rappel. À l'inverse, sans le solde de l'émetteur, XGBoost ne retrouve plus que 16,8~\% des fraudes. Le
+modèle a donc surtout appris la régularité observée à la section~\ref{sec:constat}. Ce résultat décrit PaySim ; il ne
+permet pas de prévoir les performances dans une vraie banque.
+
+\section{Apport des règles}
+La figure~\ref{fig:resultats} montre, à droite, la part des fraudes simulées que les modèles
+retrouvent. Le compte vidé est bien détecté ; le fractionnement, le circuit et le montant inhabituel ne
+le sont pas du tout. Pour le compte mule, seul le retrait final est repéré.
+\figurerapport{06_resultats_modeles.png}{Rappel sur le test et fraudes simulées détectées par les modèles}{resultats}
+
+Les cinq règles retrouvent les 50~cas simulés, sans détection en trop. Cela vérifie leur
+fonctionnement, mais \textbf{ne mesure pas leur efficacité réelle} : nous avons choisi les seuils en
+connaissant ces cas. Sur le premier million de lignes de PaySim, elles ne signalent rien, ce qui
+s'explique par la rareté des relations entre comptes.
+
+Sur le fichier de démonstration, la plateforme crée 99~alertes : 50 par les règles et 49 par le modèle
+seul. Les informations temporelles et relationnelles apportent donc bien des signaux que le modèle ne
+donne pas.
+
+\section{Tests de la plateforme}
+Les 102~tests automatiques réussissent. Parmi eux, 15~tests fonctionnels passent par les vraies pages
+et couvrent les sept points demandés par le cahier des charges (tableau~\ref{tab:tests}).
+\begin{table}[htbp]\centering\small
+\caption{Tests fonctionnels}\label{tab:tests}
+\begin{tabularx}{\textwidth}{@{}L{4.6cm}L{2.1cm}Yl@{}}
+\toprule
+\textbf{Fonctionnalité} & \textbf{Tests} & \textbf{Résultat observé} & \textbf{État}\\
+\midrule
+Import valide et fichier incorrect & TF-01 à 03 & 5~245 lignes sur 5~245 ; fichier incorrect refusé ; ligne invalide écartée & Conforme\\
+Détection et score & TF-04, 05 & 99 alertes ; virement suspect signalé, paiement ordinaire non & Conforme\\
+Graphe des relations & TF-06 & 10 comptes dessinés et reliés à leurs opérations & Conforme\\
+Période et indicateurs & TF-07, 08 & Indicateurs recalculés ; période vide ou inversée expliquée & Conforme\\
+Alerte et historique & TF-09 & Statut modifié une seule fois, deux événements conservés & Conforme\\
+Contrôle d'accès & TF-10, 11 & 11 accès refusés, tous inscrits au journal & Conforme\\
+Notifications & TF-12 à 15 & 58 messages pour 58 alertes concernées, sans doublon ; échec tracé puis relancé & Conforme\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Une démonstration complète enchaîne aussi l'import, l'analyse, la visualisation, la notification,
+l'assistant et la décision. Les tests automatiques utilisent un assistant simulé. Avec le vrai modèle
+de langage, seules quelques questions ont été vérifiées, et les réponses peuvent varier.
+
+\section{Couverture du cahier des charges}
+Les neuf scénarios disposent d'une démonstration. Le tableau~\ref{tab:ecarts} liste les écarts qui
+subsistent.
+\begin{table}[htbp]\centering\small
+\caption{Écarts avec le cahier des charges}\label{tab:ecarts}
+\begin{tabularx}{\textwidth}{@{}L{3.3cm}Y@{}}
+\toprule
+\textbf{Domaine} & \textbf{Écart}\\
+\midrule
+Import & Réalisé par l'analyste, alors que le scénario~1 le confie à l'administrateur\\
+Tableau de bord & Il manque le nombre et le montant des transactions signalées, la répartition par type d'opération et le choix d'une période ; l'administrateur n'y voit pas la répartition par risque\\
+Consultation & Les transactions se filtrent mais ne se trient pas\\
+Paramètres & Réglés dans des fichiers, et non dans l'interface\\
+Règles & Pas de règle propre à la hausse soudaine d'activité ni aux relations répétées\\
+Statuts & «~En cours d'analyse~» et «~Clôturée~», cités comme exemples, ne sont pas repris\\
+Assistant & Ne filtre pas les alertes par période\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Limites}
+\begin{itemize}
+  \item \textbf{Données simulées :} les fraudes de PaySim suivent presque toutes un même schéma, et
+        les cas ajoutés sont artificiels.
+  \item \textbf{Seuils et poids :} ils reposent sur nos choix et n'ont pas été validés par des
+        analystes.
+  \item \textbf{Usage local :} l'application n'écoute que sur l'ordinateur. Une mise en ligne
+        demanderait HTTPS et une base adaptée à plusieurs utilisateurs.
+  \item \textbf{Assistant externe :} les données utiles à la réponse sont transmises à OpenRouter. De
+        vraies données bancaires demanderaient un modèle hébergé en interne.
+\end{itemize}
+
+\section*{Conclusion du chapitre}
+L'application réunit la détection, l'explication et la décision, et remplit les fonctions testées. Ses
+limites ouvrent les perspectives présentées en conclusion.
+
+% ================================================================ Conclusion
+\chapitrelibre{Conclusion générale}
+Ce projet a abouti à une plateforme fonctionnelle qui couvre la chaîne complète : import et contrôle
+des transactions, détection, alertes expliquées, exploration des comptes, assistance
+conversationnelle, notification et décision tracée.
+
+Le principal enseignement concerne l'évaluation. Un rappel de 98,6~\% sans fausse alerte pourrait
+sembler suffisant. La comparaison avec une règle simple, le retrait d'une variable clé et l'étude des
+erreurs montrent pourtant que le modèle reconnaît surtout un comportement unique. Les règles
+temporelles et de graphe restent donc nécessaires, et un bon score ne dispense pas de comprendre d'où
+il vient.
+
+Le projet nous a aussi appris à encadrer un modèle de langage : lui donner accès aux faits, limiter ses
+droits et laisser la décision à une personne.
+
+Plusieurs prolongements sont envisageables :
+\begin{itemize}
+  \item combler les écarts relevés, en commençant par le tableau de bord ;
+  \item évaluer la détection sur des données plus variées, où les comptes émettent et reçoivent
+        régulièrement ;
+  \item comparer alors les règles à des réseaux de neurones sur graphes, statiques et temporels ;
+  \item ajuster les poids et les seuils à partir des décisions des analystes ;
+  \item héberger le modèle de langage en interne et évaluer ses réponses sur un ensemble de questions
+        de référence.
+\end{itemize}
+
+% ================================================================ Bibliographie
+\begin{thebibliography}{99}
+\NoAutoSpacing
+\addcontentsline{toc}{chapter}{\bibname}
+\bibitem{cdc} EMSI, \emph{Cahier des charges fonctionnel et technique -- PFA ingénieur : plateforme
+intelligente de détection des fraudes bancaires}, année universitaire 2026--2027.
+\bibitem{paysim} E.~A. Lopez-Rojas, A. Elmir et S. Axelsson, «~PaySim: A financial mobile money
+simulator for fraud detection~», \emph{28th European Modeling and Simulation Symposium (EMSS)}, 2016.
+\bibitem{kaggle} E. Lopez-Rojas, \emph{Synthetic Financial Datasets For Fraud Detection}, Kaggle.
+\url{https://www.kaggle.com/datasets/ealaxi/paysim1}
+\bibitem{xgboost} T. Chen et C. Guestrin, «~XGBoost: A Scalable Tree Boosting System~»,
+\emph{Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data
+Mining}, p.~785--794, 2016.
+\bibitem{sklearn} F. Pedregosa et al., «~Scikit-learn: Machine Learning in Python~», \emph{Journal of
+Machine Learning Research}, vol.~12, p.~2825--2830, 2011.
+\bibitem{dalpozzolo} A. Dal Pozzolo, G. Boracchi, O. Caelen, C. Alippi et G. Bontempi, «~Credit Card
+Fraud Detection: A Realistic Modeling and a Novel Learning Strategy~», \emph{IEEE Transactions on
+Neural Networks and Learning Systems}, vol.~29, n°~8, p.~3784--3797, 2018.
+\bibitem{saito} T. Saito et M. Rehmsmeier, «~The Precision-Recall Plot Is More Informative than the
+ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets~», \emph{PLOS ONE}, vol.~10, n°~3,
+e0118432, 2015.
+\bibitem{leakage} S. Kaufman, S. Rosset, C. Perlich et O. Stitelman, «~Leakage in data mining:
+Formulation, detection, and avoidance~», \emph{ACM Transactions on Knowledge Discovery from Data},
+vol.~6, n°~4, 2012.
+\bibitem{weber} M. Weber et al., «~Anti-Money Laundering in Bitcoin: Experimenting with Graph
+Convolutional Networks for Financial Forensics~», arXiv:1908.02591, 2019.
+\bibitem{tgn} E. Rossi, B. Chamberlain, F. Frasca, D. Eynard, F. Monti et M. Bronstein, «~Temporal
+Graph Networks for Deep Learning on Dynamic Graphs~», arXiv:2006.10637, 2020.
+\bibitem{react} S. Yao et al., «~ReAct: Synergizing Reasoning and Acting in Language Models~»,
+arXiv:2210.03629, 2022.
+\end{thebibliography}
+
+% ================================================================ Annexes
+\appendix
+\chapter{Installation et exécution}
+Avec Python 3.12, dans PowerShell, à la racine du projet :
+\begin{lstlisting}
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python demonstration.py --preparer
+python app.py --base demo.db
+\end{lstlisting}
+L'avant-dernière commande crée une base vide et affiche les identifiants. L'application s'ouvre à
+l'adresse \url{http://127.0.0.1:5000} ; l'analyste importe ensuite \code{donnees/demo_paysim.csv}.
+L'assistant demande une clé OpenRouter dans le fichier \code{.env}.
+
+\medskip\noindent Autres commandes utiles :
+\begin{lstlisting}
+python demonstration.py --simule     # sans Internet
+python entrainer_modeles.py          # demande paysim.csv
+pip install -r requirements-dev.txt
+python -m pytest -n 6 --dist loadscope --tableau
+\end{lstlisting}
+
+\chapter{Diagrammes complémentaires}
+\figurerapport[width=0.86\textwidth]{sequence_authentification.png}{Séquence : s'authentifier}{seqauth}
+\figurerapport[width=0.9\textwidth]{sequence_entrainer_modele.png}{Séquence : entraîner et activer un modèle}{seqentrainer}
+
+\end{document}

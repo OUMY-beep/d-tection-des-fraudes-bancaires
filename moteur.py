@@ -27,6 +27,7 @@ from detecteurs import lire_operations
 from importer_csv import BASE, RACINE, ouvrir_base
 from journal import noter
 from motifs import motiver, parts
+from notifications import mettre_en_attente
 from utilisateurs import ActionRefusee, se_connecter
 from variables import TYPES_CONCERNES, calculer_variables
 
@@ -186,6 +187,7 @@ def analyser(conn, chemin_modele=MODELE):
                 signaler(conn, bilan, "modele", t.compte_orig, int(t.step), [int(t.id)],
                          f"modèle : {motif}",
                          calculer_score("modele", t.probabilite, m["seuil"]))
+        mettre_en_attente(conn, [*bilan.creees, *bilan.mises_a_jour])
     return bilan
 
 

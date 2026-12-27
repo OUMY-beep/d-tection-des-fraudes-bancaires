@@ -19,7 +19,10 @@ from flask import (Flask, abort, current_app, flash, g, redirect, render_templat
                    send_file, session, url_for)
 from werkzeug.utils import secure_filename
 
+import notifications as courrier
 import utilisateurs as comptes
+from assistant import (QUESTION_MAX, AssistantIndisponible, client_openrouter,
+                       mettre_en_forme, repondre)
 from figures import evolution, profil, sous_graphe
 from icones import icone
 from importer_csv import (BASE, REJETS, TYPES, DejaImporte, ImportRefuse, chemin_rejets,
@@ -27,7 +30,7 @@ from importer_csv import (BASE, REJETS, TYPES, DejaImporte, ImportRefuse, chemin
 from journal import ACTIONS, lire_journal, noter
 from moteur import POIDS, analyser, expliquer, historique, lister_alertes, traiter
 from motifs import nombre
-from tableau_de_bord import (NIVEAUX, alertes_voisines, compter_niveaux, lire_modeles,
+from tableau_de_bord import (LIBELLES, NIVEAUX, alertes_voisines, compter_niveaux, lire_modeles,
                              niveau_de, resumer)
 from transactions import (SaisieInvalide, alertes_de, lire_transaction, lister_transactions,
                           soumettre)
@@ -37,9 +40,10 @@ STATUTS = {"NOUVELLE": "À traiter", "CONFIRMEE": "Fraude confirmée", "REJETEE"
 PAR_PAGE = 50
 TAILLE_CSV = 20  # Mo, environ 200 000 lignes
 TYPES_TRIES = sorted(TYPES)
-LIBELLES = {"compte_vide": "Compte vidé", "fractionnement": "Fractionnement",
-            "compte_mule": "Compte mule", "montant_inhabituel": "Montant inhabituel",
-            "circuit": "Circuit", "modele": "Modèle seul"}
+SUGGESTIONS = ("Quelles alertes faut-il traiter en premier ?",
+               "Explique-moi la règle du compte mule.",
+               "Combien d'alertes restent à traiter, par type ?")
+DISCUSSIONS_MAX = 100
 
 
 def montant(x):
@@ -94,7 +98,12 @@ def reserve(role):
     return decorer
 
 
-def creer_app(chemin_base=BASE, dossier_rejets=REJETS):
+def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
+              lire_smtp=lambda: None):
+    """client : remplace OpenRouter, pour les tests et la démonstration.
+
+    lire_smtp : donne le serveur d'envoi ; par défaut aucun, donc l'envoi est simulé.
+    """
     app = Flask(__name__)
     app.config.update(
         BASE=chemin_base,
@@ -106,6 +115,7 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS):
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),  # d'inactivité
         MAX_CONTENT_LENGTH=64 * 1024,
     )
+    discussions = {}  # en mémoire : perdues au redémarrage, comme les sessions
     app.jinja_env.globals.update(jeton_csrf=jeton_csrf, icone=icone)
     app.jinja_env.filters.update(nombre=nombre, montant=montant, pourcent=pourcent,
                                  libelle=lambda t: LIBELLES.get(t, t), niveau=niveau_de,
@@ -115,7 +125,9 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS):
     def menu():
         """Nombre d'alertes à traiter, affiché dans le menu de l'analyste."""
         u = g.get("utilisateur")
-        return {"niveaux": compter_niveaux(base()) if u and u.role == "ANALYSTE" else []}
+        return {"niveaux": compter_niveaux(base()) if u and u.role == "ANALYSTE" else [],
+                "envois_en_echec": courrier.compter(base())["ECHEC"]
+                if u and u.role == "ADMIN" else 0}
 
     @app.teardown_appcontext
     def fermer(_):
@@ -197,6 +209,19 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS):
             "tableau_de_bord.html", r=resumer(base()),
             prioritaires=lister_alertes(base(), statut="NOUVELLE")[:5] if analyste else [])
 
+    @app.get("/notifications")
+    def notifications():
+        """L'analyste consulte les envois ; l'administrateur les suit sans voir les comptes."""
+        statut = request.args.get("statut")
+        statut = statut if statut in courrier.ETATS else None
+        page = lire_page()
+        lignes = courrier.lister(base(), statut, limite=PAR_PAGE + 1, debut=(page - 1) * PAR_PAGE)
+        return render_template(
+            "notifications.html", notifications=lignes[:PAR_PAGE], page=page,
+            suite=len(lignes) > PAR_PAGE, etats=courrier.ETATS, canaux=courrier.CANAUX,
+            statut_choisi=statut, minimum=courrier.SCORE_MINIMUM, lot=courrier.LOT,
+            email=lire_smtp() is not None, totaux=courrier.compter(base()))
+
     @app.route("/mot-de-passe", methods=["GET", "POST"])
     def mot_de_passe():
         if request.method == "POST":
@@ -240,7 +265,11 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS):
     @app.get("/comptes/<numero>")
     @reserve("ANALYSTE")
     def compte(numero):
-        c = evolution(base(), numero)
+        du, au = request.args.get("du", type=int), request.args.get("au", type=int)
+        if du is not None and au is not None and du > au:
+            flash("Période ignorée : le début est après la fin", "erreur")
+            du = au = None
+        c = evolution(base(), numero, du, au)
         if c is None:
             abort(404)
         return render_template("compte.html", c=c)
@@ -254,6 +283,7 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS):
             except SaisieInvalide as e:
                 return render_template("nouvelle_transaction.html", types=TYPES_TRIES,
                                        saisie=request.form, erreurs=e.erreurs), 400
+            courrier.envoyer(base(), lire_smtp())
             flash("Transaction enregistrée et analysée")
             return redirect(url_for("transaction", id_=id_))
         dernier = base().execute("SELECT COALESCE(MAX(step), 1) FROM transactions").fetchone()[0]
@@ -284,8 +314,9 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS):
             with base() as conn:
                 noter(conn, "IMPORT_CSV", g.utilisateur.id,
                       details=f"{nom} : {resultat.valides} lignes, {resultat.rejetees} rejetées")
-        return render_template("importer.html", taille=TAILLE_CSV, resultat=resultat,
-                               bilan=analyser(base()))
+        bilan = analyser(base())
+        courrier.envoyer(base(), lire_smtp())
+        return render_template("importer.html", taille=TAILLE_CSV, resultat=resultat, bilan=bilan)
 
     @app.get("/imports/<int:id_>/rejets")
     @reserve("ANALYSTE")
@@ -348,6 +379,8 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS):
                                profil=profil(base(), ligne[2]),
                                voisines=alertes_voisines(base(), ligne[4], ligne[3], id_),
                                graphe=sous_graphe(base(), id_),
+                               notification=courrier.lister(base(), alerte_id=id_),
+                               etats=courrier.ETATS, canaux=courrier.CANAUX,
                                historique=historique(base(), id_))
 
     @app.post("/alertes/<int:id_>/decision")
@@ -361,7 +394,66 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS):
             flash(f"Refusé : {e}", "erreur")
         return redirect(url_for("alerte", id_=id_))
 
+    def discussion():
+        """Échanges (question, réponse) de la session en cours."""
+        return discussions.get(session.get("discussion"), [])
+
+    def page_assistant(question="", code=200):
+        echanges = [(q, mettre_en_forme(base(), r, url_for)) for q, r in discussion()]
+        return render_template(
+            "assistant.html", pret=client or client_openrouter(), echanges=echanges,
+            question=question, suggestions=SUGGESTIONS, maximum=QUESTION_MAX), code
+
+    @app.route("/assistant", methods=["GET", "POST"])
+    @reserve("ANALYSTE")
+    def assistant():
+        if request.method == "GET":
+            return page_assistant(request.args.get("question", "")[:QUESTION_MAX])
+        question = request.form.get("question", "").strip()
+        if not 0 < len(question) <= QUESTION_MAX:
+            flash(f"Refusé : la question doit avoir de 1 à {QUESTION_MAX} caractères", "erreur")
+            return page_assistant(question[:QUESTION_MAX], 400)
+        modele = client or client_openrouter()
+        if modele is None:
+            return page_assistant(question, 503)
+        outils = []
+        try:
+            reponse = repondre(base(), modele, discussion(), question, outils)
+        except AssistantIndisponible as e:
+            flash(str(e), "erreur")
+            return page_assistant(question, 502)
+        finally:
+            # Trace de ce qui a été consulté, sans le texte de la question.
+            with base() as conn:
+                noter(conn, "QUESTION_ASSISTANT", g.utilisateur.id,
+                      details="outils : " + (", ".join(dict.fromkeys(outils)) or "aucun"))
+        cle = session.setdefault("discussion", secrets.token_urlsafe(16))
+        discussions[cle] = [*discussions.pop(cle, []), (question, reponse)][-50:]
+        while len(discussions) > DISCUSSIONS_MAX:
+            discussions.pop(next(iter(discussions)))  # la plus ancienne
+        return redirect(url_for("assistant"))
+
+    @app.post("/assistant/effacer")
+    @reserve("ANALYSTE")
+    def effacer_discussion():
+        discussions.pop(session.pop("discussion", None), None)
+        return redirect(url_for("assistant"))
+
     # --- Administrateur
+
+    @app.post("/notifications/envoyer")
+    @reserve("ADMIN")
+    def relancer_notifications():
+        """Une notification (champ id), ou toutes celles qui restent."""
+        choisie = request.form.get("id", type=int)
+        ids = {choisie} if choisie else {i for (i,) in base().execute(
+            "SELECT id FROM notifications WHERE statut <> 'ENVOYEE'")}
+        envoyees, echecs = courrier.envoyer(base(), lire_smtp(), ids)
+        with base() as conn:
+            noter(conn, "ENVOI_NOTIFICATIONS", g.utilisateur.id,
+                  details=f"{envoyees} envoyées, {echecs} en échec")
+        flash(f"{envoyees} envoyées, {echecs} en échec", "erreur" if echecs else "message")
+        return redirect(url_for("notifications"))
 
     @app.get("/administration")
     @reserve("ADMIN")
@@ -433,7 +525,7 @@ def main():
     if not comptes.lister_utilisateurs(conn):
         print('Aucun utilisateur : python utilisateurs.py creer-admin --nom "..." --email ...')
     conn.close()
-    creer_app(args.base.resolve()).run(host="127.0.0.1", port=args.port)
+    creer_app(args.base.resolve(), lire_smtp=courrier.lire_smtp).run(host="127.0.0.1", port=args.port)
 
 
 if __name__ == "__main__":

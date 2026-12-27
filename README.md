@@ -1,35 +1,71 @@
 # PFA 2026 - Détection de fraude (PaySim)
 
-Détection de transactions mobiles frauduleuses par apprentissage supervisé.
+Application web qui importe des transactions, repère les cas suspects avec un modèle et cinq règles
+temporelles et de graphe, puis les présente à un analyste sous forme d'alertes expliquées. Un
+assistant répond aux questions ; la décision reste humaine.
 
-## Installation
+| Pour | Ouvrir |
+|---|---|
+| Lire le rapport complet | [rapport/latex/main.pdf](rapport/latex/main.pdf) (source LaTeX : `main.tex`, `images/`) |
+| Lire la synthèse | [rapport/rapport.pdf](rapport/rapport.pdf) (source : `rapport.docx`) |
+| Voir les résultats des tests | [tests/tableau_de_tests.md](tests/tableau_de_tests.md) |
+| Préparer la soutenance | [rapport/repetition.md](rapport/repetition.md) |
+
+## Démarrage rapide
+
+Avec Python 3.12, dans PowerShell :
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python explorer_paysim.py
+python demonstration.py --preparer   # crée demo.db et affiche les identifiants
+python app.py --base demo.db         # puis ouvrir http://127.0.0.1:5000
 ```
 
-`paysim.csv` (~490 Mo) n'est pas versionné : placer le fichier à la racine du projet.
+Se connecter en analyste, puis importer `donnees/demo_paysim.csv` depuis la page Transactions.
+L'assistant demande une clé OpenRouter dans `.env` (modèle : `.env.example`) ; le reste fonctionne
+sans Internet.
+
+`python demonstration.py` vérifie toute la chaîne sur une base temporaire (`--simule` sans Internet).
+
+`paysim.csv` (~490 Mo) n'est pas versionné. Il ne sert qu'à explorer les données et à réentraîner le
+modèle : dans ce cas, le placer à la racine du projet.
+
+## Organisation du code
+
+| Rôle | Fichiers |
+|---|---|
+| Interface et droits | `app.py`, `templates/`, `static/`, `tableau_de_bord.py`, `transactions.py`, `figures.py`, `icones.py` |
+| Comptes, journal, réglages | `utilisateurs.py`, `journal.py`, `reglages.py` |
+| Import et base | `importer_csv.py`, `sql/` |
+| Modèle | `variables.py`, `entrainer_modeles.py`, `motifs.py`, `modeles/` |
+| Règles, score et alertes | `detecteurs.py`, `moteur.py`, `detecter.py` |
+| Assistant et notifications | `assistant.py`, `notifications.py` |
+| Démonstrations | `demonstration.py`, `scenario*.py` |
 
 ## Conception
 
-| Élément | Source | Image |
-|---|---|---|
-| Cas d'utilisation | `conception/cas_utilisation.puml` | `conception/cas_utilisation.png` |
-| Diagramme de classes | `conception/classes.puml` | `conception/classes.png` |
-| Séquence : authentification | `conception/sequence_authentification.puml` | `conception/sequence_authentification.png` |
-| Séquence : soumettre une transaction | `conception/sequence_soumettre_transaction.puml` | `conception/sequence_soumettre_transaction.png` |
-| Séquence : traiter une alerte | `conception/sequence_traiter_alerte.puml` | `conception/sequence_traiter_alerte.png` |
-| Séquence : entraîner et activer un modèle | `conception/sequence_entrainer_modele.puml` | `conception/sequence_entrainer_modele.png` |
-| Schéma de la base | `conception/schema_base.puml`, `sql/` | `conception/schema_base.png` |
+Sources et images dans `conception/` ; les `.puml` s'exportent avec [PlantUML](https://plantuml.com).
 
-Les fichiers `.puml` se modifient et s'exportent avec [PlantUML](https://plantuml.com).
+| Diagramme | Fichier |
+|---|---|
+| Architecture | [architecture](conception/architecture.png) |
+| Cas d'utilisation | [cas_utilisation](conception/cas_utilisation.png) |
+| Classes | [classes](conception/classes.png) |
+| Activité : de la transaction à la décision | [activite_detection_alerte](conception/activite_detection_alerte.png) |
+| Séquence : authentification | [sequence_authentification](conception/sequence_authentification.png) |
+| Séquence : soumettre une transaction | [sequence_soumettre_transaction](conception/sequence_soumettre_transaction.png) |
+| Séquence : traiter une alerte | [sequence_traiter_alerte](conception/sequence_traiter_alerte.png) |
+| Séquence : interroger l'assistant | [sequence_interroger_assistant](conception/sequence_interroger_assistant.png) |
+| Séquence : notifier le client | [sequence_notifier_client](conception/sequence_notifier_client.png) |
+| Séquence : entraîner et activer un modèle | [sequence_entrainer_modele](conception/sequence_entrainer_modele.png) |
+| Schéma de la base | [schema_base](conception/schema_base.png), `sql/` |
 
 ## Exploration et données de démonstration
 
 ```powershell
+python explorer_paysim.py      # résumé des données
 python graphiques_paysim.py   # graphiques/*.png
 python generer_demo.py        # donnees/demo_paysim.csv
 ```
@@ -54,7 +90,6 @@ démonstration, pas à l'entraînement ni à l'évaluation du modèle.
 ```powershell
 python importer_csv.py donnees/demo_paysim.csv   # valide et enregistre dans fraude.db
 python scenario1.py                              # import puis recherche des comptes vidés
-python -m unittest discover tests                # tests
 ```
 
 - **Validation :** une ligne invalide est écartée et listée avec sa raison dans `rejets/`. Un
@@ -110,7 +145,8 @@ python detecteurs.py
 Les 50 cas injectés (10 par scénario) sont retrouvés, sans détection en trop. Ce résultat vérifie
 que les règles fonctionnent, pas leur performance réelle : les seuils ont été choisis en
 connaissant les scénarios. Sur le premier million de lignes de PaySim, les détecteurs ne signalent
-rien, ni fausse alerte ni fraude : les comptes y sont presque tous utilisés une seule fois.
+rien, ni fausse alerte ni fraude : presque aucun compte n'y
+émet et reçoit à la fois.
 
 ## Détection en une commande
 
@@ -154,7 +190,7 @@ L'administrateur crée ensuite les comptes des analystes dans l'application.
 
 | Rôle | Pages |
 |---|---|
-| Les deux | Tableau de bord, changement de son mot de passe |
+| Les deux | Tableau de bord, notifications, changement de son mot de passe |
 | `ANALYSTE` | Transactions (recherche, détail, saisie, import CSV), comptes et alertes (liste, détail, décision) |
 | `ADMIN` | Administration (modèles, poids des règles, imports), utilisateurs et journal |
 
@@ -180,10 +216,51 @@ python scenarios_3_et_4.py   # démonstration, dans une base temporaire
 - **Sous-graphe :** chaque alerte dessine ses comptes et ses flux, de gauche à droite, ou en
   cercle pour un circuit. Les autres opérations des mêmes comptes apparaissent en pointillé
   (10 flux au maximum).
-- **Évolution d'un compte :** solde et montants des 60 dernières opérations. La ligne du solde est
+- **Évolution d'un compte :** sur la période choisie (heures simulées), indicateurs d'activité,
+  solde et montants des 60 dernières opérations. La ligne du solde est
   coupée quand des opérations manquent dans les données : c'est fréquent avec l'échantillon PaySim.
 - **Scénario 3 (compte mule) :** plusieurs émetteurs convergent vers un compte, vidé ensuite.
 - **Scénario 4 (montant inhabituel) :** un très gros virement après une suite de petits paiements.
+
+## Assistant (scénario 6)
+
+```powershell
+Copy-Item .env.example .env      # puis mettre sa clé OpenRouter dans .env
+python scenario6.py              # démonstration avec OpenRouter, dans une base temporaire
+python scenario6.py --simule     # la même sans Internet, avec un modèle remplacé par un script
+```
+
+L'analyste pose ses questions dans la page Assistant. Le modèle appelle des fonctions qui lisent la
+base (`assistant.py`), puis rédige sa réponse. Il n'a aucun moyen de modifier une donnée ni de
+traiter une alerte.
+
+- **Modèle :** `openrouter/free` par défaut, qui choisit un modèle gratuit et peut donc varier d'une
+  question à l'autre. `OPENROUTER_MODEL` en fixe un autre, compatible avec les outils.
+- **Données envoyées :** la question, les échanges précédents et les alertes, comptes et montants
+  utiles. Ni les noms des utilisateurs, ni les commentaires des décisions. Les données de PaySim
+  sont simulées ; de vraies données bancaires demanderaient un hébergement adapté.
+- **Limites :** un modèle peut se tromper, même avec de bonnes données. Les discussions sont gardées
+  en mémoire et perdues au redémarrage ; le journal note les outils utilisés, pas les questions.
+
+## Notifications des clients (scénario 9)
+
+```powershell
+python scenario9.py                # démonstration : simulation, puis serveur d'envoi local
+python notifications.py envoyer    # envoie ce qui reste, sans passer par l'application
+```
+
+Quand une alerte à risque élevé (score de 80 ou plus) est créée, un message est adressé au client
+dont le compte paraît victime : `compte_vide`, `montant_inhabituel` et `modele`. Le titulaire d'un
+compte mule, d'un circuit ou d'un fractionnement n'est pas prévenu, car il en est peut-être l'auteur.
+
+- **Canal :** simulé par défaut, avec des adresses fictives en `.invalid`. Si les lignes `SMTP_` de
+  `.env` sont remplies, de vrais emails partent, tous vers `SMTP_BOITE_DE_TEST`.
+- **Contenu :** prudent, sans affirmer une fraude, ni montant, ni numéro de compte complet.
+- **Suivi :** la page Notifications et celle de l'alerte donnent le message, le canal et l'état.
+  « Envoyée » signifie acceptée par le canal, pas lue.
+- **Échec :** relance automatique à l'analyse suivante, jusqu'à 3 tentatives, puis par
+  l'administrateur. Un envoi interrompu peut être relancé après 10 minutes. Une panne ne bloque ni
+  l'import ni l'analyse.
 
 ## Pages de l'application (scénarios 5 et 7)
 
@@ -199,3 +276,21 @@ python scenarios_5_et_7.py   # démonstration, dans une base temporaire
   utiliser `detecter.py`.
 - **Modèles :** la page Administration les affiche. L'entraînement se lance avec
   `entrainer_modeles.py` ; le modèle produit devient actif à l'analyse suivante.
+
+## Tests
+
+```powershell
+pip install -r requirements-dev.txt
+python -m pytest -n 6 --dist loadscope             # tous les tests, sur 6 processus
+python -m pytest -m fonctionnel                    # tests fonctionnels du §10.2 seulement
+python -m pytest -n 6 --dist loadscope --tableau   # et réécrit le tableau de tests
+```
+
+Résultats : [tests/tableau_de_tests.md](tests/tableau_de_tests.md). Les tests n'utilisent ni
+`fraude.db`, ni Internet, ni vraie messagerie. Les vraies réponses du chatbot se vérifient à part,
+avec `python scenario6.py`.
+
+## Écarts connus
+
+Les écarts avec le cahier des charges et les limites sont dans le chapitre 3 du rapport complet et dans
+les parties 7 et 8 de la synthèse.

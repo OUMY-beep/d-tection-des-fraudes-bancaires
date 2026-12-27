@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titre %}Assistant{% endblock %}
+{% block contenu %}
+{% if not pret %}
+<section class="carte">
+  <h2>{{ icone('cle') }}Clé OpenRouter manquante</h2>
+  <ol>
+    <li>Créer une clé sur <a href="https://openrouter.ai/keys" rel="noreferrer">openrouter.ai/keys</a>.</li>
+    <li>Copier <code>.env.example</code> sous le nom <code>.env</code>, dans le dossier du projet.</li>
+    <li>Y mettre la clé après <code>OPENROUTER_API_KEY=</code>, puis recharger cette page.</li>
+  </ol>
+</section>
+{% else %}
+<section class="carte discussion">
+  <div id="messages">
+  {% for q, r in echanges %}
+    <div class="bulle moi">{{ q }}</div>
+    <div class="bulle">{{ r }}</div>
+  {% else %}
+    <p>Pose une question sur les alertes, un compte ou les règles de détection. Par exemple :</p>
+    <ul>{% for s in suggestions %}<li><a href="{{ url_for('assistant', question=s) }}">{{ s }}</a></li>{% endfor %}</ul>
+  {% endfor %}
+  </div>
+  <form method="post" id="poser">
+    <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+    <label for="question">Ta question</label>
+    <textarea id="question" name="question" rows="2" maxlength="{{ maximum }}" required autofocus>{{ question }}</textarea>
+    <button>{{ icone('bulle') }}<span>Envoyer</span></button>
+  </form>
+</section>
+<div class="ligne">
+  <p class="note">L'assistant peut se tromper : vérifie avant de décider. La question et les données utiles à la réponse (alertes, comptes, montants) sont envoyées à OpenRouter.</p>
+  {% if echanges %}<form method="post" action="{{ url_for('effacer_discussion') }}"><input type="hidden" name="csrf" value="{{ jeton_csrf() }}"><button class="discret">Nouvelle discussion</button></form>{% endif %}
+</div>
+<script src="{{ url_for('static', filename='assistant.js') }}"></script>
+{% endif %}
+{% endblock %}

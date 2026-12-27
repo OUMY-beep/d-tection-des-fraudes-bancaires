@@ -1,0 +1,54 @@
+@startuml activite_detection_alerte
+skinparam shadowing false
+skinparam conditionStyle diamond
+title Activité - De la transaction à la décision
+
+|Analyste|
+start
+:Importer un CSV ou saisir une transaction;
+|Plateforme|
+if (Données lisibles ?) then (non)
+  :Afficher la raison du refus;
+  stop
+else (oui)
+endif
+:Écarter les lignes invalides avec leur raison;
+:Enregistrer les transactions valides;
+fork
+  :Calculer la probabilité
+  avec le modèle;
+fork again
+  :Appliquer les 5 règles
+  temporelles et de graphe;
+end fork
+if (Cas suspect ?) then (non)
+  :Conserver le résultat;
+  stop
+else (oui)
+endif
+:Calculer le score et rédiger le motif;
+:Créer ou compléter l'alerte
+et son historique;
+if (Score >= 80 et titulaire
+probablement victime ?) then (oui)
+  :Notifier le client
+  et garder l'état d'envoi;
+else (non)
+endif
+|Analyste|
+:Examiner le motif, le graphe
+et l'évolution du compte;
+if (Besoin d'aide ?) then (oui)
+  :Interroger l'assistant;
+else (non)
+endif
+if (Fraude avérée ?) then (oui)
+  :Confirmer avec une note;
+else (non)
+  :Rejeter avec une note;
+endif
+|Plateforme|
+:Enregistrer la décision, son auteur
+et sa date dans l'historique;
+stop
+@enduml

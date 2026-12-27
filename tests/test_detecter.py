@@ -1,4 +1,5 @@
 """Tests du script unique et des motifs du modèle."""
+import os
 import subprocess
 import sys
 import tempfile
@@ -30,7 +31,8 @@ class TestScriptUnique(unittest.TestCase):
     def lancer(self, fichier):
         return subprocess.run(
             [sys.executable, "-X", "utf8", RACINE / "detecter.py", fichier, "--base", self.base],
-            capture_output=True, text=True, encoding="utf-8")
+            capture_output=True, text=True, encoding="utf-8",
+            env={**os.environ, "SMTP_HOTE": ""})  # jamais de vrai email
 
     def test_du_csv_aux_alertes_motivees(self):
         r = self.lancer(DEMO)

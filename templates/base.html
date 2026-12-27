@@ -19,6 +19,8 @@
     {% if g.utilisateur.role == 'ANALYSTE' %}
     {{ lien('alertes', 'Alertes', 'cloche', ('alerte',), niveaux|sum(attribute='nombre')) }}
     {{ lien('transactions', 'Transactions', 'transactions', ('transaction', 'nouvelle_transaction', 'importer_fichier', 'compte')) }}
+    {{ lien('assistant', 'Assistant', 'bulle') }}
+    {{ lien('notifications', 'Notifications', 'lettre') }}
     <p class="section">Alertes à traiter, par risque</p>
     {% for n in niveaux %}
     <a href="{{ url_for('alertes', niveau=n.code) }}"{% if request.endpoint == 'alertes' and request.args.get('niveau') == n.code %} aria-current="true"{% endif %}><i class="point {{ n.code }}"></i><span>{{ n.nom }}</span><span class="nb">{{ n.nombre|nombre }}</span></a>
@@ -26,6 +28,7 @@
     {% else %}
     {{ lien('administration', 'Administration', 'reglages') }}
     {{ lien('utilisateurs', 'Utilisateurs', 'utilisateurs') }}
+    {{ lien('notifications', 'Notifications', 'lettre', (), envois_en_echec) }}
     {{ lien('journal', 'Journal', 'journal') }}
     {% endif %}
     <p class="section">Mon compte</p>

@@ -175,3 +175,22 @@ circle.sommet { fill: var(--bleu); }
   main, header { padding-left: 1rem; padding-right: 1rem; }
   .chronologie a { grid-template-columns: 4rem 1fr; }
 }
+
+/* Assistant */
+.discussion #messages { display: flex; flex-direction: column; gap: .7rem; max-height: 60vh; min-height: 12rem; overflow-y: auto; padding-bottom: 1rem; }
+.discussion #messages > p, .discussion #messages > ul { margin: 0; }
+.bulle { align-self: flex-start; max-width: 48rem; padding: .65rem .95rem; border-radius: 10px; background: var(--fond); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bulle.moi { align-self: flex-end; max-width: 36rem; background: var(--bleu); color: #fff; }
+.bulle.attente { color: var(--gris); }
+#poser { display: grid; grid-template-columns: 1fr auto; gap: .4rem .7rem; padding-top: 1rem; border-top: 1px solid var(--trait); }
+#poser label { grid-column: 1 / -1; }
+button:disabled { opacity: .55; cursor: wait; }
+.large { display: flex; margin-top: .8rem; }
+
+/* Notifications */
+.pastille.EN_ATTENTE, .pastille.EN_COURS { background: #fdecc8; color: #7c3a06; }
+.pastille.ENVOYEE { background: #dcf3e4; color: #116330; }
+.pastille.ECHEC { background: #fde3e3; color: var(--rouge2); }
+.barre-actions { justify-content: space-between; }
+.message-client { white-space: pre-line; }
+main > form.ligne { margin-bottom: 1rem; }

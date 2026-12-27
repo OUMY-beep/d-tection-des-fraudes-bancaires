@@ -11,6 +11,7 @@ from pathlib import Path
 
 from importer_csv import BASE, DejaImporte, ImportRefuse, importer, ouvrir_base
 from moteur import afficher_alertes, analyser, lister_alertes
+from notifications import envoyer, lire_smtp
 
 
 def detecter(conn, fichier):
@@ -43,6 +44,9 @@ def main():
                 print(f"          lignes rejetées : {resultat.rapport}")
         print(f"Analyse : {bilan.predictions} transactions notées")
         print(f"Alertes : {len(bilan.creees)} créées, {len(bilan.mises_a_jour)} mises à jour")
+        envoyees, echecs = envoyer(conn, lire_smtp())
+        if envoyees or echecs:
+            print(f"Clients : {envoyees} notifications envoyées, {echecs} en échec")
         concernees = {*bilan.creees, *bilan.mises_a_jour}
         alertes = [a for a in lister_alertes(conn) if a[0] in concernees]
         if alertes:
