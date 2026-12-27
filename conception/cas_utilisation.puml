@@ -23,6 +23,7 @@ rectangle "Système de détection de fraude" {
   usecase "Gérer les utilisateurs" as UC9
   usecase "Entraîner et évaluer\nun modèle" as UC10
   usecase "Activer un modèle" as UC11
+  usecase "Consulter le\njournal d'activité" as UC12
 }
 
 U --> UC1
@@ -33,6 +34,7 @@ A --> UC7
 AD --> UC9
 AD --> UC10
 AD --> UC11
+AD --> UC12
 UC3 ..> UC5 : <<include>>
 UC4 ..> UC5 : <<include>>
 UC6 ..> UC5 : <<extend>>\n[probabilité >= seuil]

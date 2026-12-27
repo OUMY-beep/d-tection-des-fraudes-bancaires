@@ -23,7 +23,7 @@ python explorer_paysim.py
 | Séquence : soumettre une transaction | `conception/sequence_soumettre_transaction.puml` | `conception/sequence_soumettre_transaction.png` |
 | Séquence : traiter une alerte | `conception/sequence_traiter_alerte.puml` | `conception/sequence_traiter_alerte.png` |
 | Séquence : entraîner et activer un modèle | `conception/sequence_entrainer_modele.puml` | `conception/sequence_entrainer_modele.png` |
-| Schéma de la base | `conception/schema_base.puml`, `sql/schema.sql` | `conception/schema_base.png` |
+| Schéma de la base | `conception/schema_base.puml`, `sql/` | `conception/schema_base.png` |
 
 Les fichiers `.puml` se modifient et s'exportent avec [PlantUML](https://plantuml.com).
 
@@ -129,7 +129,7 @@ python scenarios_2_et_5.py                 # démonstration, dans une base tempo
 python moteur.py analyser                  # note les transactions et crée les alertes
 python moteur.py alertes --statut NOUVELLE # liste par priorité (--compte pour un compte)
 python moteur.py historique 1              # journal d'une alerte
-python moteur.py traiter 1 CONFIRMEE --email analyste@exemple.ma
+python moteur.py traiter 1 CONFIRMEE --email analyste@exemple.ma   # demande le mot de passe
 ```
 
 - **Alerte :** un cas signalé par une règle, ou une transaction signalée par le modèle seul.
@@ -141,3 +141,61 @@ python moteur.py traiter 1 CONFIRMEE --email analyste@exemple.ma
 - **Décision :** réservée à un analyste actif, définitive et inscrite dans l'historique.
 
 Une base créée avant cette étape doit être recréée : `ouvrir_base` le signale.
+
+## Connexion, rôles et journal d'activité (scénario 8)
+
+```powershell
+python scenario8.py   # démonstration, dans une base temporaire
+python utilisateurs.py creer-admin --nom "Prénom Nom" --email admin@exemple.ma
+python app.py         # puis ouvrir http://127.0.0.1:5000
+```
+
+L'administrateur crée ensuite les comptes des analystes dans l'application.
+
+| Rôle | Pages |
+|---|---|
+| Les deux | Tableau de bord, changement de son mot de passe |
+| `ANALYSTE` | Transactions (recherche, détail, saisie, import CSV), comptes et alertes (liste, détail, décision) |
+| `ADMIN` | Administration (modèles, poids des règles, imports), utilisateurs et journal |
+
+- **Mots de passe :** hachés avec scrypt, 10 caractères minimum. Après 5 échecs en 15 minutes, le
+  compte est bloqué jusqu'à l'expiration de ce délai ou à une réinitialisation par un administrateur.
+- **Sessions :** fermées après 30 minutes d'inactivité. Désactiver un compte, changer son rôle ou
+  son mot de passe agit immédiatement sur les sessions ouvertes.
+- **Journal :** connexions, échecs, accès refusés, imports, saisies, décisions et
+  gestion des comptes. La base refuse
+  de modifier ou d'effacer une ligne.
+- **Base existante :** le journal y est ajouté à la première ouverture, sans perte de données.
+
+**Limites :** l'application n'écoute que sur l'ordinateur local ; une mise en ligne demanderait
+HTTPS. Une personne qui a accès au fichier `fraude.db` peut contourner ces protections. Les
+imports lancés en ligne de commande n'ont pas d'auteur et ne sont pas inscrits au journal.
+
+## Sous-graphe et évolution d'un compte (scénarios 3 et 4)
+
+```powershell
+python scenarios_3_et_4.py   # démonstration, dans une base temporaire
+```
+
+- **Sous-graphe :** chaque alerte dessine ses comptes et ses flux, de gauche à droite, ou en
+  cercle pour un circuit. Les autres opérations des mêmes comptes apparaissent en pointillé
+  (10 flux au maximum).
+- **Évolution d'un compte :** solde et montants des 60 dernières opérations. La ligne du solde est
+  coupée quand des opérations manquent dans les données : c'est fréquent avec l'échantillon PaySim.
+- **Scénario 3 (compte mule) :** plusieurs émetteurs convergent vers un compte, vidé ensuite.
+- **Scénario 4 (montant inhabituel) :** un très gros virement après une suite de petits paiements.
+
+## Pages de l'application (scénarios 5 et 7)
+
+```powershell
+python scenarios_5_et_7.py   # démonstration, dans une base temporaire
+```
+
+- **Scénario 5 (circuit) :** import du CSV, recherche des circuits, dessin du trajet de l'argent,
+  décision, puis mise à jour du tableau de bord.
+- **Scénario 7 (saisie manuelle) :** l'analyste saisit une transaction ; elle est contrôlée,
+  enregistrée puis analysée aussitôt par le modèle et les règles.
+- **Import dans l'application :** 20 Mo maximum ; les lignes rejetées se téléchargent. Au-delà,
+  utiliser `detecter.py`.
+- **Modèles :** la page Administration les affiche. L'entraînement se lance avec
+  `entrainer_modeles.py` ; le modèle produit devient actif à l'analyse suivante.

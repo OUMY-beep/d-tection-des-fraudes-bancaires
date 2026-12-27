@@ -75,6 +75,11 @@ class EvenementAlerte {
   - score : int
   - commentaire : string [0..1]
 }
+class EvenementActivite {
+  - date : datetime
+  - action : string
+  - details : string [0..1]
+}
 enum TypeAlerte {
   COMPTE_VIDE
   FRACTIONNEMENT
@@ -109,6 +114,8 @@ Modele "1" -- "0..*" Prediction : produit >
 Transaction "1..*" -- "0..*" Alerte : concernée par >
 Alerte "1" *-- "1..*" EvenementAlerte : historique >
 Analyste "0..1" -- "0..*" Alerte : traite >
+Utilisateur "0..1  auteur" -- "0..*" EvenementActivite : journal >
+Utilisateur "0..1  cible" -- "0..*" EvenementActivite
 Compte ..> TypeCompte
 Transaction ..> TypeTransaction
 Alerte ..> StatutAlerte

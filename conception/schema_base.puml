@@ -4,7 +4,7 @@ skinparam shadowing false
 skinparam linetype ortho
 hide circle
 hide methods
-title Détection de fraude (PaySim) - Schéma relationnel (sql/schema.sql)
+title Détection de fraude (PaySim) - Schéma relationnel (dossier sql)
 
 entity comptes {
   * numero : TEXT <<PK>>
@@ -95,6 +95,15 @@ entity utilisateurs {
   * role : TEXT
   * actif : INTEGER
 }
+entity journal_activite {
+  * id : INTEGER <<PK>>
+  --
+  * date : TEXT
+  * action : TEXT
+  utilisateur_id : INTEGER <<FK>>
+  cible_id : INTEGER <<FK>>
+  details : TEXT
+}
 comptes ||--o{ transactions : compte_orig
 comptes ||--o{ transactions : compte_dest
 imports |o--o{ transactions
@@ -106,4 +115,6 @@ alertes ||--|{ alerte_transactions
 alertes ||--|{ historique_alertes
 utilisateurs |o--o{ historique_alertes
 utilisateurs |o--o{ alertes : traitee_par
+utilisateurs |o--o{ journal_activite : auteur
+utilisateurs |o--o{ journal_activite : cible
 @enduml

@@ -26,11 +26,12 @@ else données valides
   S -> S : fraudePredite = (probabilité >= seuil)
   S -> B : enregistrer la prédiction
   B --> S : prediction_id
-  opt fraudePredite = vrai
+  S -> S : appliquer les 5 règles
+  opt fraudePredite = vrai ou règle déclenchée
     S -> B : créer l'alerte (statut NOUVELLE)
   end
   S --> I : prédiction
-  I --> A : afficher la probabilité et le verdict
+  I --> A : afficher la probabilité, le verdict\net les alertes
 end
 deactivate S
 @enduml

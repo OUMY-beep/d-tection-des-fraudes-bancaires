@@ -13,11 +13,13 @@ I -> S : seConnecter(email, motDePasse)
 activate S
 S -> B : chercher l'utilisateur par email
 B --> S : utilisateur ou aucun résultat
-S -> S : vérifier le compte actif\net le hash du mot de passe
-alt identifiants valides et compte actif
+S -> S : vérifier le hash du mot de passe,\nle compte actif et le blocage\n(5 échecs en 15 minutes)
+alt identifiants valides, compte actif et non bloqué
+  S -> B : journal : CONNEXION
   S --> I : session ouverte (rôle)
   I --> U : afficher le tableau de bord
-else identifiants invalides ou compte inactif
+else identifiants invalides, compte inactif ou bloqué
+  S -> B : journal : échec et raison
   S --> I : refus
   I --> U : « Email ou mot de passe incorrect »
 end
