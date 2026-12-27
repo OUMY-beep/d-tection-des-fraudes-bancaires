@@ -39,6 +39,18 @@ def decrire(variable, t):
     }[variable]
 
 
+def parts(modele, noms, transaction):
+    """Part de chaque variable dans ce qui pousse vers la fraude : [(description, part)].
+
+    transaction : tableau d'une seule ligne.
+    """
+    poids = np.asarray(contributions(modele, calculer_variables(transaction)[noms]))[0]
+    total = poids[poids > 0].sum()
+    t = next(transaction.itertuples())
+    return [(decrire(noms[i], t), float(poids[i] / total)) for i in np.argsort(-poids)
+            if poids[i] > 0 and poids[i] >= 0.01 * total]
+
+
 def motiver(modele, noms, transactions):
     """Renvoie, pour chaque transaction, ses principaux motifs, du plus au moins fort."""
     poids = np.asarray(contributions(modele, calculer_variables(transactions)[noms]))

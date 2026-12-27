@@ -117,5 +117,6 @@ CREATE TABLE historique_alertes (
 );
 CREATE INDEX idx_historique_alerte ON historique_alertes (alerte_id);
 
--- Version du schéma, vérifiée à l'ouverture (voir importer_csv.py).
+-- Version du schéma, vérifiée à l'ouverture (voir importer_csv.py). La version 3,
+-- appliquée juste après, ajoute le journal d'activité : sql/migration_v3.sql.
 PRAGMA user_version = 2;

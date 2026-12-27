@@ -6,13 +6,17 @@ Usage :
     python moteur.py historique 12
     python moteur.py traiter 12 CONFIRMEE --email analyste@exemple.ma [--commentaire "..."]
 
+La commande traiter demande le mot de passe de l'analyste.
+
 Le score (0 à 100) sert à classer les alertes par priorité : ce n'est pas une
 probabilité de fraude.
 """
 import argparse
+import getpass
 import json
 import sys
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 import joblib
@@ -21,7 +25,9 @@ import pandas as pd
 from detecteurs import analyser as appliquer_regles
 from detecteurs import lire_operations
 from importer_csv import BASE, RACINE, ouvrir_base
-from motifs import motiver
+from journal import noter
+from motifs import motiver, parts
+from utilisateurs import ActionRefusee, se_connecter
 from variables import TYPES_CONCERNES, calculer_variables
 
 MODELE = RACINE / "modeles" / "modele_fraude.joblib"
@@ -32,15 +38,18 @@ POIDS = {"compte_vide": 0.80, "compte_mule": 0.80, "circuit": 0.70,
          "fractionnement": 0.60, "montant_inhabituel": 0.50}
 
 
-class ActionRefusee(Exception):
-    """La décision demandée n'est pas possible."""
-
-
 @dataclass
 class Bilan:
     predictions: int = 0
     creees: list = field(default_factory=list)  # numéros des alertes
     mises_a_jour: list = field(default_factory=list)
+
+
+def poids_modele(probabilite, seuil):
+    """0 sous le seuil ; à partir du seuil, de 0,5 à 1."""
+    if probabilite is None or probabilite < seuil:
+        return 0.0
+    return 0.5 + 0.5 * (probabilite - seuil) / (1 - seuil) if seuil < 1 else 1.0
 
 
 def calculer_score(type_alerte, probabilite, seuil):
@@ -49,9 +58,7 @@ def calculer_score(type_alerte, probabilite, seuil):
     Sous son seuil, le modèle n'apporte rien ; à partir du seuil, il pèse de 0,5 à 1.
     """
     regle = POIDS.get(type_alerte, 0.0)
-    modele = 0.0
-    if probabilite is not None and probabilite >= seuil:
-        modele = 0.5 + 0.5 * (probabilite - seuil) / (1 - seuil) if seuil < 1 else 1.0
+    modele = poids_modele(probabilite, seuil)
     return round(100 * (1 - (1 - regle) * (1 - modele)))
 
 
@@ -148,6 +155,9 @@ def analyser(conn, chemin_modele=MODELE):
     m = joblib.load(chemin_modele)
     bilan = Bilan()
     with conn:
+        # Deux analyses simultanées créeraient les mêmes alertes : la seconde attend.
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
         modele_id = enregistrer_modele(conn, m)
         bilan.predictions = predire(conn, m, modele_id)
         for type_, detections in appliquer_regles(lire_operations(conn)).items():
@@ -196,6 +206,37 @@ def traiter(conn, alerte_id, utilisateur_id, decision, commentaire=None):
             raise ActionRefusee("alerte introuvable ou déjà traitée")
         score = conn.execute("SELECT score FROM alertes WHERE id = ?", (alerte_id,)).fetchone()[0]
         journaliser(conn, alerte_id, decision, score, utilisateur_id, commentaire)
+        noter(conn, "DECISION_ALERTE", utilisateur_id, details=f"alerte {alerte_id} : {decision}")
+
+
+@lru_cache(maxsize=1)
+def _charger_modele(chemin, _modifie_le):
+    return joblib.load(chemin)
+
+
+def expliquer(conn, alerte_id, type_, chemin_modele=MODELE):
+    """Signaux qui composent le score : [(nom, détail, poids)], et variables du modèle."""
+    signaux = [("Règle", "le scénario est reconnu", POIDS[type_])] if type_ in POIDS else []
+    df = pd.read_sql_query(
+        """SELECT p.probabilite, m.seuil, m.nom, m.version, t.type, t.montant AS amount,
+                  t.ancien_solde_orig AS oldbalanceOrg, t.ancien_solde_dest AS oldbalanceDest
+           FROM alerte_transactions AS l JOIN transactions AS t ON t.id = l.transaction_id
+           JOIN predictions AS p ON p.transaction_id = t.id
+           JOIN modeles AS m ON m.id = p.modele_id AND m.actif = 1
+           WHERE l.alerte_id = ? ORDER BY p.probabilite DESC, t.id LIMIT 1""",
+        conn, params=[alerte_id])
+    if df.empty:
+        return {"signaux": signaux, "variables": []}
+    ligne = df.iloc[0]
+    poids = poids_modele(ligne["probabilite"], ligne["seuil"])
+    signaux.append(("Modèle", "transaction jugée suspecte" if poids
+                    else "aucune transaction jugée suspecte", float(poids)))
+    variables = []
+    if poids and chemin_modele.exists():
+        m = _charger_modele(chemin_modele, chemin_modele.stat().st_mtime_ns)
+        if (m["nom"], m["date"]) == (ligne["nom"], ligne["version"]):
+            variables = parts(m["modele"], m["variables"], df)
+    return {"signaux": signaux, "variables": variables}
 
 
 def lister_alertes(conn, type_=None, compte=None, statut=None):
@@ -257,9 +298,10 @@ def main():
         elif args.action == "historique":
             afficher_historique(historique(conn, args.alerte))
         else:
-            u = conn.execute("SELECT id FROM utilisateurs WHERE email = ?",
-                             (args.email,)).fetchone()
-            traiter(conn, args.alerte, u[0] if u else None, args.decision, args.commentaire)
+            u = se_connecter(conn, args.email, getpass.getpass("Mot de passe : "))
+            if u is None:
+                raise ActionRefusee("email ou mot de passe incorrect")
+            traiter(conn, args.alerte, u.id, args.decision, args.commentaire)
             print("Décision enregistrée")
     except ActionRefusee as e:
         sys.exit(f"Refusé : {e}")

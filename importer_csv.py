@@ -17,10 +17,11 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent
 SCHEMA = RACINE / "sql" / "schema.sql"
+MIGRATION_V3 = RACINE / "sql" / "migration_v3.sql"
 BASE = RACINE / "fraude.db"
 REJETS = RACINE / "rejets"
 TAILLE_LOT = 10_000
-VERSION_SCHEMA = 2  # identique à PRAGMA user_version dans schema.sql
+VERSION_SCHEMA = 3  # identique à PRAGMA user_version dans migration_v3.sql
 
 TYPES = {"CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"}
 SOLDES = ["oldbalanceOrg", "newbalanceOrig", "oldbalanceDest", "newbalanceDest"]
@@ -47,13 +48,15 @@ class Resultat:
 
 
 def ouvrir_base(chemin=BASE):
-    """Ouvre la base et crée les tables si elle est vide."""
-    conn = sqlite3.connect(chemin)
+    """Ouvre la base, crée les tables si elle est vide et met à jour une base en version 2."""
+    conn = sqlite3.connect(chemin, timeout=60)  # une analyse en cours bloque les écritures
     conn.execute("PRAGMA foreign_keys = ON")
     # Cache de 256 Mo maximum : avec celui par défaut, un gros import est ~7 fois plus lent.
     conn.execute("PRAGMA cache_size = -262144")
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table'").fetchone():
         conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+    if conn.execute("PRAGMA user_version").fetchone()[0] == 2:
+        conn.executescript(MIGRATION_V3.read_text(encoding="utf-8"))
     if conn.execute("PRAGMA user_version").fetchone()[0] != VERSION_SCHEMA:
         conn.close()
         raise SystemExit(f"{chemin} utilise un ancien schéma : renomme ou supprime ce fichier, "
@@ -135,6 +138,10 @@ def verifier_entete(colonnes):
         raise ImportRefuse("une colonne apparaît plusieurs fois")
 
 
+def chemin_rejets(nom_fichier, empreinte, dossier=REJETS):
+    return Path(dossier) / f"{Path(nom_fichier).stem}_{empreinte[:8]}_rejets.csv"
+
+
 def importer(conn, fichier, dossier_rejets=REJETS):
     """Valide et enregistre un CSV, en une seule transaction SQL."""
     fichier = Path(fichier)
@@ -146,7 +153,7 @@ def importer(conn, fichier, dossier_rejets=REJETS):
     if deja:
         raise DejaImporte(f"fichier déjà importé (import n° {deja[0]}, {deja[1]} UTC)")
 
-    rapport = Path(dossier_rejets) / f"{fichier.stem}_{empreinte[:8]}_rejets.csv"
+    rapport = chemin_rejets(fichier.name, empreinte, dossier_rejets)
     sortie = None
     valides = rejetees = 0
     lot = []
