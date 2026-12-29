@@ -14,10 +14,42 @@
   </tbody>
 </table></div>
 <p class="note">Mesures sur la période de test de PaySim. Un modèle réentraîné avec <code>entrainer_modeles.py</code> devient actif à l'analyse suivante.</p>
-<h2>Poids des règles dans le score</h2>
-<table class="compact"><thead><tr><th>Règle</th><th class="nombre">Poids</th></tr></thead><tbody>
-{% for regle, poids_ in poids.items() %}<tr><td>{{ regle|libelle }}</td><td class="nombre">{{ poids_|pourcent(0) }}</td></tr>{% endfor %}
-</tbody></table>
+<h2 id="bareme">Barème du score (n° {{ bareme.id }}, actif)</h2>
+<p class="note">Score = 100 × (1 − (1 − poids de la règle) × (1 − poids du modèle)). Un nouveau poids vaut pour les scores calculés ensuite ; chaque alerte garde le barème qui a donné son score. Les seuils reclassent tout de suite les alertes et fixent le risque à partir duquel le client est prévenu.</p>
+<form method="post" action="{{ url_for('changer_bareme') }}" class="carte">
+  <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+  <div class="defile"><table>
+    <thead><tr><th>Règle</th><th class="nombre">Poids (%)</th><th>Provenance</th><th class="nombre">Décisions</th><th class="nombre">Confirmées</th><th class="nombre">Suggéré</th></tr></thead>
+    <tbody>
+    {% for s in suggestions %}{% set origine = provenance[s.regle] %}
+    <tr><td>{{ s.regle|libelle }}</td>
+      <td class="nombre"><input name="poids_{{ s.regle }}" type="number" min="0" max="100" step="1" value="{{ (100 * s.actuel)|round|int }}" aria-label="Poids de la règle {{ s.regle|libelle }}, en %" class="court"></td>
+      <td>Barème n° {{ origine.id }}, {{ origine.auteur }}{% if origine.date %}, {{ origine.date[:16] }} UTC{% endif %}<small>{{ origine.motif }}</small></td>
+      <td class="nombre">{{ s.decisions|nombre }}</td>
+      <td class="nombre">{{ s.taux|pourcent(0) if s.taux is not none else '—' }}</td>
+      <td class="nombre">{{ (100 * s.suggestion)|round|int }} %{% if not s.fiable %}<small>indicatif</small>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="note">Suggéré : taux de confirmation des alertes de la règle, le poids actuel comptant pour {{ a_priori }} décisions. Il reste indicatif sous {{ fiables }} décisions. Les analystes ne jugent que les cas déjà signalés : à appliquer avec prudence.</p>
+  <div class="ligne">
+    <label>Seuil « élevé » <input name="seuil_eleve" type="number" min="2" max="100" value="{{ bareme.seuil_eleve }}" class="court"></label>
+    <label>Seuil « moyen » <input name="seuil_moyen" type="number" min="1" max="99" value="{{ bareme.seuil_moyen }}" class="court"></label>
+  </div>
+  <label class="colonne motif">Motif du changement, gardé dans l'historique <textarea name="motif" rows="2" minlength="10" maxlength="500" required placeholder="Ex. : 40 alertes de fractionnement rejetées sur 50 en novembre"></textarea></label>
+  <p><button>Enregistrer un nouveau barème</button></p>
+</form>
+<h2>Historique du barème</h2>
+<div class="defile"><table>
+  <thead><tr><th>N°</th><th>Date (UTC)</th><th>Auteur</th>{% for r in suggestions %}<th class="nombre">{{ r.regle|libelle }}</th>{% endfor %}<th class="nombre">Seuils</th><th>Motif</th></tr></thead>
+  <tbody>
+  {% for v in versions %}
+  <tr><td>{{ v.id }}{% if v.id == bareme.id %} <span class="pastille NOUVELLE">actif</span>{% endif %}</td><td>{{ v.date[:16] }}</td><td>{{ v.auteur }}</td>
+    {% for r in suggestions %}<td class="nombre">{{ v.poids[r.regle]|pourcent(0) }}</td>{% endfor %}
+    <td class="nombre">{{ v.seuil_eleve }} / {{ v.seuil_moyen }}</td><td>{{ v.motif }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
 <h2>Derniers imports</h2>
 <div class="defile"><table>
   <thead><tr><th>N°</th><th>Fichier</th><th>Date (UTC)</th><th class="nombre">Lignes valides</th><th class="nombre">Rejetées</th></tr></thead>

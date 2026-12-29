@@ -53,7 +53,7 @@ class TestOutils(Base):
         self.assertEqual(lire("chercher_alertes", risque="eleve")["total"], 0)
         self.assertEqual(lire("detail_alerte", numero=1)["operations"][0]["vers"], "C2")
         self.assertEqual(lire("activite_compte", numero="c1")["total_sorti"], 10)
-        self.assertEqual(set(lire("regles_detection")["poids"]), set(a.POIDS))
+        self.assertEqual(set(lire("regles_detection")["poids"]), set(a.bareme.REGLES))
 
     def test_demandes_invalides(self):
         for nom, arguments in [("supprimer", "{}"), ("detail_alerte", "{"), ("detail_alerte", "[]"),

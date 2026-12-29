@@ -19,6 +19,7 @@ from flask import (Flask, abort, current_app, flash, g, redirect, render_templat
                    send_file, session, url_for)
 from werkzeug.utils import secure_filename
 
+import bareme
 import notifications as courrier
 import utilisateurs as comptes
 from assistant import (QUESTION_MAX, AssistantIndisponible, client_openrouter,
@@ -28,10 +29,10 @@ from icones import icone
 from importer_csv import (BASE, REJETS, TYPES, DejaImporte, ImportRefuse, chemin_rejets,
                           importer, ouvrir_base)
 from journal import ACTIONS, lire_journal, noter
-from moteur import POIDS, analyser, expliquer, historique, lister_alertes, traiter
+from moteur import analyser, compter_alertes, expliquer, historique, lister_alertes, traiter
 from motifs import nombre
-from tableau_de_bord import (LIBELLES, NIVEAUX, alertes_voisines, compter_niveaux, lire_modeles,
-                             niveau_de, resumer)
+from tableau_de_bord import (LIBELLES, alertes_voisines, compter_niveaux, lire_modeles,
+                             lire_niveaux, niveau_de, resumer)
 from transactions import (SaisieInvalide, alertes_de, lire_transaction, lister_transactions,
                           soumettre)
 from utilisateurs import ActionRefusee
@@ -77,6 +78,13 @@ def ouvrir_session(utilisateur):
     session["marque"] = marque(utilisateur)
 
 
+def niveaux():
+    """Seuils du barème actif, lus une fois par requête."""
+    if "niveaux" not in g:
+        g.niveaux = lire_niveaux(base())
+    return g.niveaux
+
+
 def jeton_csrf():
     if "csrf" not in session:
         session["csrf"] = secrets.token_urlsafe(32)
@@ -118,7 +126,8 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
     discussions = {}  # en mémoire : perdues au redémarrage, comme les sessions
     app.jinja_env.globals.update(jeton_csrf=jeton_csrf, icone=icone)
     app.jinja_env.filters.update(nombre=nombre, montant=montant, pourcent=pourcent,
-                                 libelle=lambda t: LIBELLES.get(t, t), niveau=niveau_de,
+                                 libelle=lambda t: LIBELLES.get(t, t),
+                                 niveau=lambda score: niveau_de(score, niveaux()),
                                  statut=lambda s: STATUTS.get(s, s))
 
     @app.context_processor
@@ -207,7 +216,7 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
         analyste = g.utilisateur.role == "ANALYSTE"
         return render_template(
             "tableau_de_bord.html", r=resumer(base()),
-            prioritaires=lister_alertes(base(), statut="NOUVELLE")[:5] if analyste else [])
+            prioritaires=lister_alertes(base(), statut="NOUVELLE", limite=5) if analyste else [])
 
     @app.get("/notifications")
     def notifications():
@@ -219,7 +228,7 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
         return render_template(
             "notifications.html", notifications=lignes[:PAR_PAGE], page=page,
             suite=len(lignes) > PAR_PAGE, etats=courrier.ETATS, canaux=courrier.CANAUX,
-            statut_choisi=statut, minimum=courrier.SCORE_MINIMUM, lot=courrier.LOT,
+            statut_choisi=statut, minimum=courrier.score_minimum(base()), lot=courrier.LOT,
             email=lire_smtp() is not None, totaux=courrier.compter(base()))
 
     @app.route("/mot-de-passe", methods=["GET", "POST"])
@@ -339,22 +348,23 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
         type_ = request.args.get("type")
         type_ = type_ if type_ in LIBELLES else None
         niveau = request.args.get("niveau")
-        niveau = niveau if niveau in {c for c, _, _ in NIVEAUX} else None
+        niveau = niveau if niveau in {c for c, _, _ in niveaux()} else None
         page = lire_page()
-        trouvees = [a for a in lister_alertes(base(), type_=type_, compte=compte or None,
-                                              statut=statut)
-                    if niveau is None or niveau_de(a[4])["code"] == niveau]
+        criteres = {"type_": type_, "compte": compte or None, "statut": statut, "niveau": niveau}
+        total = compter_alertes(base(), **criteres)
         return render_template("alertes.html", statuts=STATUTS, statut=statut, compte=compte,
-                               types=LIBELLES, type_=type_, total=len(trouvees), page=page,
-                               tous_niveaux=NIVEAUX, niveau=niveau,
-                               alertes=trouvees[(page - 1) * PAR_PAGE:page * PAR_PAGE],
-                               suite=len(trouvees) > page * PAR_PAGE)
+                               types=LIBELLES, type_=type_, total=total, page=page,
+                               tous_niveaux=niveaux(), niveau=niveau,
+                               alertes=lister_alertes(base(), **criteres, limite=PAR_PAGE,
+                                                      debut=(page - 1) * PAR_PAGE),
+                               suite=total > page * PAR_PAGE)
 
     @app.get("/alertes/<int:id_>")
     @reserve("ANALYSTE")
     def alerte(id_):
-        ligne = base().execute("SELECT id, type, compte, step, score, statut, explication "
-                               "FROM alertes WHERE id = ?", (id_,)).fetchone()
+        ligne = base().execute("SELECT id, type, compte, step, score, statut, explication, "
+                               "probabilite, bareme_id FROM alertes WHERE id = ?",
+                               (id_,)).fetchone()
         if ligne is None:
             abort(404)
         transactions = base().execute(
@@ -374,7 +384,7 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
                 (id_,)).fetchone()
             choisie = choisie and choisie[0]
         return render_template("alerte.html", a=ligne, transactions=transactions,
-                               t=lire_transaction(base(), choisie), niveau=niveau_de(ligne[4]),
+                               t=lire_transaction(base(), choisie), niveau=niveau_de(ligne[4], niveaux()),
                                signaux=expliquer(base(), id_, ligne[1]),
                                profil=profil(base(), ligne[2]),
                                voisines=alertes_voisines(base(), ligne[4], ligne[3], id_),
@@ -461,8 +471,32 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
         imports = base().execute(
             """SELECT id, nom_fichier, date_import, lignes_valides, lignes_rejetees
                FROM imports ORDER BY id DESC LIMIT 10""").fetchall()
+        actuel = bareme.lire(base())
         return render_template("administration.html", modeles=lire_modeles(base()),
-                               poids=POIDS, imports=imports)
+                               bareme=actuel, provenance=bareme.provenance(base(), actuel),
+                               versions=bareme.versions(base()),
+                               suggestions=bareme.suggerer(base(), actuel),
+                               fiables=bareme.DECISIONS_FIABLES, a_priori=bareme.A_PRIORI,
+                               imports=imports)
+
+    @app.post("/administration/bareme")
+    @reserve("ADMIN")
+    def changer_bareme():
+        f = request.form
+        try:
+            poids = {r: float(f.get(f"poids_{r}", "").replace(",", ".")) / 100
+                     for r in bareme.REGLES}
+            seuils = int(f.get("seuil_eleve", "")), int(f.get("seuil_moyen", ""))
+        except ValueError:
+            flash("Refusé : poids et seuils doivent être des nombres", "erreur")
+            return redirect(url_for("administration"))
+        try:
+            id_ = bareme.creer(base(), g.utilisateur.id, poids, *seuils, f.get("motif", ""))
+            flash(f"Barème n° {id_} activé : il vaut pour les scores calculés à partir de "
+                  "maintenant ; les seuils s'appliquent tout de suite")
+        except bareme.BaremeInvalide as e:
+            flash(f"Refusé : {e}", "erreur")
+        return redirect(url_for("administration"))
 
     @app.route("/utilisateurs", methods=["GET", "POST"])
     @reserve("ADMIN")

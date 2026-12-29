@@ -9,9 +9,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from importer_csv import enregistrer, importer, ouvrir_base
-from moteur import (ActionRefusee, analyser, calculer_score, historique, lister_alertes,
-                    traiter)
+from moteur import (ActionRefusee, analyser, calculer_score, compter_alertes, historique,
+                    lister_alertes, traiter)
 from scenario1 import DEMO
+from tableau_de_bord import NIVEAUX, niveau_de
 
 
 def virement(step, montant=9000, orig="C1", dest="C2"):
@@ -111,6 +112,19 @@ class TestDemo(Base):
         self.assertEqual(signalees - fraudes, set())  # aucune fausse alerte
         # Les scénarios injectés sont complets ; seules des fraudes PaySim peuvent manquer.
         self.assertGreaterEqual(len(signalees), 235)
+
+    def test_filtre_et_pages_en_sql(self):
+        # Même résultat que filtrer puis découper en Python, sans tout charger.
+        importer(self.conn, DEMO)
+        analyser(self.conn)
+        toutes = lister_alertes(self.conn)
+        for code, _, _ in NIVEAUX:
+            attendues = [a for a in toutes if niveau_de(a[4])["code"] == code]
+            self.assertEqual(compter_alertes(self.conn, niveau=code), len(attendues), code)
+            pages = [lister_alertes(self.conn, niveau=code, limite=7, debut=d)
+                     for d in range(0, len(attendues) + 7, 7)]
+            self.assertEqual([a for p in pages for a in p], attendues, code)
+        self.assertEqual(compter_alertes(self.conn, type_="circuit", statut="NOUVELLE"), 10)
 
 
 if __name__ == "__main__":

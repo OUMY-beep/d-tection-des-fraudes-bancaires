@@ -20,6 +20,10 @@
     <text x="100" y="92" class="score">{{ a[4] }}</text><text x="100" y="112" class="sur">sur 100</text>
   </svg>
   <p class="note centre">Ordre de priorité, pas une probabilité de fraude</p>
+  <dl class="fiche">
+    <dt>Probabilité brute du modèle</dt><dd>{{ a[7]|pourcent if a[7] is not none else 'Aucune' }}</dd>
+    <dt>Barème du score</dt><dd>n° {{ a[8] }}</dd>
+  </dl>
 </section>
 <section class="carte c6">
   <h2>{{ icone('facteurs') }}Facteurs explicatifs</h2>
@@ -122,8 +126,8 @@
 <section class="carte c12">
   <h2>{{ icone('journal') }}Historique de l'alerte</h2>
   <div class="defile"><table>
-    <thead><tr><th>Date (UTC)</th><th>Événement</th><th>Score</th><th>Auteur</th><th>Commentaire</th></tr></thead>
-    <tbody>{% for ligne in historique %}<tr>{% for v in ligne %}<td>{{ v if v is not none }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    <thead><tr><th>Date (UTC)</th><th>Événement</th><th class="nombre">Score</th><th class="nombre">Probabilité du modèle</th><th>Barème</th><th>Auteur</th><th>Commentaire</th></tr></thead>
+    <tbody>{% for date, evenement, score, auteur, commentaire, proba, bareme_id in historique %}<tr><td>{{ date }}</td><td>{{ evenement }}</td><td class="nombre">{{ score }}</td><td class="nombre">{{ proba|pourcent if proba is not none else '' }}</td><td>{% if bareme_id %}n° {{ bareme_id }}{% endif %}</td><td>{{ auteur }}</td><td>{{ commentaire if commentaire is not none }}</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
 </div>

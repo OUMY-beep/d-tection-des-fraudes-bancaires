@@ -9,7 +9,8 @@ Usage :
 La commande traiter demande le mot de passe de l'analyste.
 
 Le score (0 à 100) sert à classer les alertes par priorité : ce n'est pas une
-probabilité de fraude.
+probabilité de fraude. Chaque alerte garde à part la probabilité brute du modèle, le modèle
+et la version du barème (bareme.py) qui ont donné son score.
 """
 import argparse
 import getpass
@@ -22,6 +23,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
+import bareme
 from detecteurs import analyser as appliquer_regles
 from detecteurs import lire_operations
 from importer_csv import BASE, RACINE, ouvrir_base
@@ -34,9 +36,8 @@ from variables import TYPES_CONCERNES, calculer_variables
 MODELE = RACINE / "modeles" / "modele_fraude.joblib"
 METRIQUES = RACINE / "modeles" / "metriques.json"
 
-# Poids de chaque règle : choix métier, à ajuster avec les décisions des analystes.
-POIDS = {"compte_vide": 0.80, "compte_mule": 0.80, "circuit": 0.70,
-         "fractionnement": 0.60, "montant_inhabituel": 0.50}
+# Poids initiaux des règles ; ceux en vigueur sont dans le barème actif de la base.
+POIDS = bareme.POIDS_INITIAUX
 
 
 @dataclass
@@ -53,12 +54,13 @@ def poids_modele(probabilite, seuil):
     return 0.5 + 0.5 * (probabilite - seuil) / (1 - seuil) if seuil < 1 else 1.0
 
 
-def calculer_score(type_alerte, probabilite, seuil):
+def calculer_score(type_alerte, probabilite, seuil, poids=POIDS):
     """Combine la règle et le modèle : deux signaux d'accord donnent un score plus haut.
 
     Sous son seuil, le modèle n'apporte rien ; à partir du seuil, il pèse de 0,5 à 1.
+    poids : ceux du barème en vigueur.
     """
-    regle = POIDS.get(type_alerte, 0.0)
+    regle = poids.get(type_alerte, 0.0)
     modele = poids_modele(probabilite, seuil)
     return round(100 * (1 - (1 - regle) * (1 - modele)))
 
@@ -106,11 +108,13 @@ def predire(conn, m, modele_id):
     return len(df)
 
 
-def journaliser(conn, alerte_id, evenement, score, utilisateur_id=None, commentaire=None):
+def journaliser(conn, alerte_id, evenement, score, utilisateur_id=None, commentaire=None,
+                probabilite=None, bareme_id=None):
     conn.execute(
         """INSERT INTO historique_alertes (alerte_id, evenement, score, utilisateur_id,
-                                           commentaire) VALUES (?, ?, ?, ?, ?)""",
-        (alerte_id, evenement, score, utilisateur_id, commentaire))
+                                           commentaire, probabilite, bareme_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (alerte_id, evenement, score, utilisateur_id, commentaire, probabilite, bareme_id))
 
 
 def lier(conn, alerte_id, transactions):
@@ -118,8 +122,18 @@ def lier(conn, alerte_id, transactions):
                      [(alerte_id, t) for t in transactions])
 
 
-def signaler(conn, bilan, type_, compte, step, transactions, explication, score):
+@dataclass(frozen=True)
+class Calcul:
+    """Ce qui a produit un score : gardé avec l'alerte et dans son historique."""
+    score: int
+    probabilite: float | None = None
+    modele_id: int | None = None
+    bareme_id: int | None = None
+
+
+def signaler(conn, bilan, type_, compte, step, transactions, explication, calcul):
     """Crée l'alerte, ou complète celle qui existe déjà pour le même cas."""
+    c = calcul
     transactions = set(transactions)
     marques = ",".join("?" * len(transactions))
     existantes = conn.execute(
@@ -133,18 +147,24 @@ def signaler(conn, bilan, type_, compte, step, transactions, explication, score)
         return
     ouverte = next((a for a, statut in existantes if statut == "NOUVELLE"), None)
     if ouverte:
-        conn.execute("UPDATE alertes SET step = ?, score = ?, explication = ? WHERE id = ?",
-                     (step, score, explication, ouverte))
+        conn.execute(
+            """UPDATE alertes SET step = ?, score = ?, explication = ?, probabilite = ?,
+                                  modele_id = ?, bareme_id = ? WHERE id = ?""",
+            (step, c.score, explication, c.probabilite, c.modele_id, c.bareme_id, ouverte))
         lier(conn, ouverte, transactions)
-        journaliser(conn, ouverte, "MISE_A_JOUR", score, commentaire=explication)
+        journaliser(conn, ouverte, "MISE_A_JOUR", c.score, commentaire=explication,
+                    probabilite=c.probabilite, bareme_id=c.bareme_id)
         bilan.mises_a_jour.append(ouverte)
         return
     # Nouveau cas, ou suite d'un cas déjà traité : la décision passée n'est pas modifiée.
     alerte_id = conn.execute(
-        "INSERT INTO alertes (type, compte, step, score, explication) VALUES (?, ?, ?, ?, ?)",
-        (type_, compte, step, score, explication)).lastrowid
+        """INSERT INTO alertes (type, compte, step, score, explication, probabilite, modele_id,
+                                bareme_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (type_, compte, step, c.score, explication, c.probabilite, c.modele_id,
+         c.bareme_id)).lastrowid
     lier(conn, alerte_id, transactions)
-    journaliser(conn, alerte_id, "CREATION", score, commentaire=explication)
+    journaliser(conn, alerte_id, "CREATION", c.score, commentaire=explication,
+                probabilite=c.probabilite, bareme_id=c.bareme_id)
     bilan.creees.append(alerte_id)
 
 
@@ -160,19 +180,25 @@ def analyser(conn, chemin_modele=MODELE):
         if not conn.in_transaction:
             conn.execute("BEGIN IMMEDIATE")
         modele_id = enregistrer_modele(conn, m)
+        b = bareme.lire(conn)
+
+        def calculer(type_, proba):
+            return Calcul(calculer_score(type_, proba, m["seuil"], b.poids),
+                          None if proba is None else float(proba),
+                          None if proba is None else modele_id, b.id)
+
         bilan.predictions = predire(conn, m, modele_id)
-        for type_, detections in appliquer_regles(lire_operations(conn)).items():
+        regles = appliquer_regles(lire_operations(conn))
+        probas = lire_probabilites(conn, modele_id,
+                                   {t for ds in regles.values() for d in ds for t in d.transactions})
+        for type_, detections in regles.items():
             for d in detections:
-                marques = ",".join("?" * len(d.transactions))
-                proba = conn.execute(
-                    f"""SELECT MAX(probabilite) FROM predictions
-                        WHERE modele_id = ? AND transaction_id IN ({marques})""",
-                    (modele_id, *d.transactions)).fetchone()[0]
+                proba = max((probas[t] for t in d.transactions if t in probas), default=None)
                 explication = d.explication
                 if proba is not None and proba >= m["seuil"]:
                     explication += " ; signalé aussi par le modèle"
                 signaler(conn, bilan, type_, d.compte, d.step, d.transactions, explication,
-                         calculer_score(type_, proba, m["seuil"]))
+                         calculer(type_, proba))
         # Fraudes prédites qu'aucune alerte ne couvre.
         seules = pd.read_sql_query(
             """SELECT t.id, t.step, t.compte_orig, p.probabilite, t.type, t.montant AS amount,
@@ -185,10 +211,23 @@ def analyser(conn, chemin_modele=MODELE):
             motifs = motiver(m["modele"], m["variables"], seules)
             for t, motif in zip(seules.itertuples(), motifs):
                 signaler(conn, bilan, "modele", t.compte_orig, int(t.step), [int(t.id)],
-                         f"modèle : {motif}",
-                         calculer_score("modele", t.probabilite, m["seuil"]))
+                         f"modèle : {motif}", calculer("modele", t.probabilite))
         mettre_en_attente(conn, [*bilan.creees, *bilan.mises_a_jour])
+    # Statistiques des index pour le planificateur, recalculées seulement si utile.
+    conn.execute("PRAGMA optimize")
     return bilan
+
+
+def lire_probabilites(conn, modele_id, ids, lot=900):
+    """Probabilité du modèle pour chaque transaction donnée, en peu de requêtes."""
+    ids, probas = sorted(ids), {}
+    for i in range(0, len(ids), lot):
+        morceau = ids[i:i + lot]
+        probas.update(conn.execute(
+            f"""SELECT transaction_id, probabilite FROM predictions
+                WHERE modele_id = ? AND transaction_id IN ({','.join('?' * len(morceau))})""",
+            (modele_id, *morceau)))
+    return probas
 
 
 def traiter(conn, alerte_id, utilisateur_id, decision, commentaire=None):
@@ -206,8 +245,11 @@ def traiter(conn, alerte_id, utilisateur_id, decision, commentaire=None):
             (decision, utilisateur_id, commentaire, alerte_id)).rowcount
         if not modifiees:
             raise ActionRefusee("alerte introuvable ou déjà traitée")
-        score = conn.execute("SELECT score FROM alertes WHERE id = ?", (alerte_id,)).fetchone()[0]
-        journaliser(conn, alerte_id, decision, score, utilisateur_id, commentaire)
+        score, probabilite, bareme_id = conn.execute(
+            "SELECT score, probabilite, bareme_id FROM alertes WHERE id = ?",
+            (alerte_id,)).fetchone()
+        journaliser(conn, alerte_id, decision, score, utilisateur_id, commentaire,
+                    probabilite, bareme_id)
         noter(conn, "DECISION_ALERTE", utilisateur_id, details=f"alerte {alerte_id} : {decision}")
 
 
@@ -217,16 +259,27 @@ def _charger_modele(chemin, _modifie_le):
 
 
 def expliquer(conn, alerte_id, type_, chemin_modele=MODELE):
-    """Signaux qui composent le score : [(nom, détail, poids)], et variables du modèle."""
-    signaux = [("Règle", "le scénario est reconnu", POIDS[type_])] if type_ in POIDS else []
+    """Signaux qui composent le score : [(nom, détail, poids)], et variables du modèle.
+
+    Les poids sont ceux qui ont donné le score : barème et modèle gardés avec l'alerte, même
+    si d'autres sont actifs depuis.
+    """
+    ligne = conn.execute("SELECT modele_id, bareme_id FROM alertes WHERE id = ?",
+                         (alerte_id,)).fetchone()
+    modele_id, bareme_id = ligne if ligne else (None, None)
+    b = bareme.lire(conn, bareme_id)
+    signaux = ([("Règle", "le scénario est reconnu", b.poids[type_])]
+               if type_ in b.poids else [])
+    # Sans modèle enregistré (alerte d'avant la version 6), on retombe sur le modèle actif.
     df = pd.read_sql_query(
         """SELECT p.probabilite, m.seuil, m.nom, m.version, t.type, t.montant AS amount,
                   t.ancien_solde_orig AS oldbalanceOrg, t.ancien_solde_dest AS oldbalanceDest
            FROM alerte_transactions AS l JOIN transactions AS t ON t.id = l.transaction_id
            JOIN predictions AS p ON p.transaction_id = t.id
-           JOIN modeles AS m ON m.id = p.modele_id AND m.actif = 1
-           WHERE l.alerte_id = ? ORDER BY p.probabilite DESC, t.id LIMIT 1""",
-        conn, params=[alerte_id])
+           JOIN modeles AS m ON m.id = p.modele_id
+                AND (m.id = :modele OR (:modele IS NULL AND m.actif = 1))
+           WHERE l.alerte_id = :alerte ORDER BY p.probabilite DESC, t.id LIMIT 1""",
+        conn, params={"modele": modele_id, "alerte": alerte_id})
     if df.empty:
         return {"signaux": signaux, "variables": []}
     ligne = df.iloc[0]
@@ -241,22 +294,50 @@ def expliquer(conn, alerte_id, type_, chemin_modele=MODELE):
     return {"signaux": signaux, "variables": variables}
 
 
-def lister_alertes(conn, type_=None, compte=None, statut=None):
-    """Alertes par priorité. Avec compte : toutes celles où il apparaît."""
-    return conn.execute(
-        """SELECT id, type, compte, step, score, statut, explication FROM alertes AS a
+_FILTRE_ALERTES = """FROM alertes AS a
            WHERE (:type IS NULL OR type = :type) AND (:statut IS NULL OR statut = :statut)
+             AND (:minimum IS NULL OR score >= :minimum) AND (:maximum IS NULL OR score < :maximum)
              AND (:compte IS NULL OR compte = :compte OR EXISTS (
                  SELECT 1 FROM alerte_transactions AS l
                  JOIN transactions AS t ON t.id = l.transaction_id
-                 WHERE l.alerte_id = a.id AND :compte IN (t.compte_orig, t.compte_dest)))
-           ORDER BY score DESC, step, id""",
-        {"type": type_, "compte": compte, "statut": statut}).fetchall()
+                 WHERE l.alerte_id = a.id AND :compte IN (t.compte_orig, t.compte_dest)))"""
+
+
+def _criteres(conn, type_, compte, statut, niveau):
+    """Paramètres du filtre ; niveau : code d'un niveau, traduit en bornes de score."""
+    bornes = {"minimum": None, "maximum": None}
+    if niveau is not None:
+        # Seuils du barème actif, du plus haut au plus bas : la borne haute est le minimum
+        # du niveau précédent.
+        precedent = None
+        for code, _, minimum in bareme.lire(conn).niveaux:
+            if code == niveau:
+                bornes = {"minimum": minimum, "maximum": precedent}
+            precedent = minimum
+    return {"type": type_, "compte": compte, "statut": statut, **bornes}
+
+
+def lister_alertes(conn, type_=None, compte=None, statut=None, niveau=None, limite=None, debut=0):
+    """Alertes par priorité. Avec compte : toutes celles où il apparaît.
+
+    Filtre et découpage en pages sont faits par SQLite : rien d'autre n'est chargé."""
+    return conn.execute(
+        f"""SELECT id, type, compte, step, score, statut, explication {_FILTRE_ALERTES}
+            ORDER BY score DESC, step, id LIMIT :limite OFFSET :debut""",
+        {**_criteres(conn, type_, compte, statut, niveau),
+         "limite": -1 if limite is None else limite, "debut": debut}).fetchall()
+
+
+def compter_alertes(conn, type_=None, compte=None, statut=None, niveau=None):
+    return conn.execute(f"SELECT COUNT(*) {_FILTRE_ALERTES}",
+                        _criteres(conn, type_, compte, statut, niveau)).fetchone()[0]
 
 
 def historique(conn, alerte_id):
+    """(date, événement, score, auteur, commentaire, probabilité brute, barème)."""
     return conn.execute(
-        """SELECT h.date, h.evenement, h.score, COALESCE(u.nom, 'moteur'), h.commentaire
+        """SELECT h.date, h.evenement, h.score, COALESCE(u.nom, 'moteur'), h.commentaire,
+                  h.probabilite, h.bareme_id
            FROM historique_alertes AS h LEFT JOIN utilisateurs AS u ON u.id = h.utilisateur_id
            WHERE h.alerte_id = ? ORDER BY h.id""", (alerte_id,)).fetchall()
 
@@ -268,8 +349,10 @@ def afficher_alertes(alertes):
 
 
 def afficher_historique(evenements):
-    for date, evenement, score, auteur, commentaire in evenements:
-        print(f"  {date}  {evenement:<11} score {score:>3}  {auteur:<14} {commentaire or ''}")
+    for date, evenement, score, auteur, commentaire, proba, bareme_id in evenements:
+        brute = "      -" if proba is None else f"{proba:7.1%}"
+        print(f"  {date}  {evenement:<11} score {score:>3}  proba {brute}  barème {bareme_id}  "
+              f"{auteur:<14} {commentaire or ''}")
 
 
 def main():

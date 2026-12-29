@@ -255,3 +255,7 @@ button:disabled { opacity: .55; cursor: wait; }
 .barre-actions { justify-content: space-between; }
 .message-client { white-space: pre-line; }
 main > form.ligne { margin-bottom: 1rem; }
+
+/* Barème */
+input.court { width: 5.5rem; text-align: right; }
+.colonne.motif { max-width: none; margin-top: 1rem; }

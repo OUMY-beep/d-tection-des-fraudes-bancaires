@@ -118,5 +118,6 @@ CREATE TABLE historique_alertes (
 CREATE INDEX idx_historique_alerte ON historique_alertes (alerte_id);
 
 -- Version du schéma, vérifiée à l'ouverture (voir importer_csv.py). La suite est
--- appliquée juste après : migration_v3.sql (journal) et migration_v4.sql (notifications).
+-- appliquée juste après : migration_v3.sql (journal), migration_v4.sql (notifications)
+-- migration_v5.sql (index) et migration_v6.sql (barème du score).
 PRAGMA user_version = 2;

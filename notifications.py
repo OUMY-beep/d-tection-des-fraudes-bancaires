@@ -17,13 +17,13 @@ from email.utils import formatdate
 from pathlib import Path
 
 import reglages
+import bareme
 from importer_csv import BASE, ouvrir_base
-from tableau_de_bord import NIVEAUX
 
-# Conditions de signalement : risque élevé, et compte principal qui paraît victime.
+# Conditions de signalement : risque élevé (seuil du barème actif), et compte principal qui
+# paraît victime.
 # Le titulaire d'un compte mule, d'un circuit ou d'un fractionnement est peut-être l'auteur :
 # le prévenir l'alerterait de l'enquête.
-SCORE_MINIMUM = dict((code, minimum) for code, _, minimum in NIVEAUX)["eleve"]
 TYPES_NOTIFIES = ("compte_vide", "montant_inhabituel", "modele")
 OBJET = "Opération inhabituelle à vérifier sur votre compte"
 TENTATIVES_AUTO = 3   # ensuite, seul un administrateur relance
@@ -54,6 +54,10 @@ def rediger(alerte_id, compte):
             f"votre mot de passe.\n\nRéférence : alerte {alerte_id}\n")
 
 
+def score_minimum(conn):
+    return bareme.lire(conn).seuil_eleve
+
+
 def mettre_en_attente(conn, alertes):
     """Prépare la notification de chaque alerte qui remplit les conditions.
 
@@ -62,7 +66,7 @@ def mettre_en_attente(conn, alertes):
     for id_ in alertes:
         ligne = conn.execute(
             "SELECT type, compte FROM alertes WHERE id = ? AND score >= ? AND statut = 'NOUVELLE'",
-            (id_, SCORE_MINIMUM)).fetchone()
+            (id_, score_minimum(conn))).fetchone()
         if ligne and ligne[0] in TYPES_NOTIFIES:
             conn.execute("INSERT INTO notifications (alerte_id, adresse, message) VALUES (?, ?, ?) "
                          "ON CONFLICT (alerte_id) DO NOTHING",

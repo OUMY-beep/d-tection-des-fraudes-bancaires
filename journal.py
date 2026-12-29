@@ -5,7 +5,8 @@ jamais modifiée ni effacée : des déclencheurs SQL l'interdisent.
 """
 ACTIONS = ("CONNEXION", "ECHEC_CONNEXION", "CONNEXION_BLOQUEE", "DECONNEXION", "ACCES_REFUSE",
            "IMPORT_CSV", "SAISIE_TRANSACTION", "DECISION_ALERTE", "QUESTION_ASSISTANT", "ENVOI_NOTIFICATIONS",
-           "CREATION_UTILISATEUR", "ACTIVATION", "DESACTIVATION", "CHANGEMENT_ROLE", "MOT_DE_PASSE")
+           "CREATION_UTILISATEUR", "ACTIVATION", "DESACTIVATION", "CHANGEMENT_ROLE", "MOT_DE_PASSE",
+           "CHANGEMENT_BAREME")
 
 
 def noter(conn, action, utilisateur_id=None, cible_id=None, details=None):

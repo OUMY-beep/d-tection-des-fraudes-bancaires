@@ -11,11 +11,12 @@ import urllib.request
 
 from markupsafe import Markup, escape
 
+import bareme
 import detecteurs as d
 import reglages
 from figures import evolution
-from moteur import POIDS, expliquer, lister_alertes
-from tableau_de_bord import NIVEAUX, compter_niveaux, niveau_de, resumer
+from moteur import compter_alertes, expliquer, lister_alertes
+from tableau_de_bord import compter_niveaux, lire_niveaux, niveau_de, resumer
 
 ADRESSE = "https://openrouter.ai/api/v1/chat/completions"
 MODELE_PAR_DEFAUT = "openrouter/free"
@@ -44,10 +45,10 @@ class AssistantIndisponible(Exception):
 
 # --- Outils proposés au modèle, en lecture seule
 
-def _resume_alerte(a):
-    id_, type_, compte, step, score, statut, explication = a
+def _resume_alerte(a, niveaux):
+    id_, type_, compte, step, score, statut, explication = a[:7]
     return {"alerte": id_, "type": type_, "compte": compte, "step": step, "score": score,
-            "risque": niveau_de(score)["nom"], "statut": statut, "motif": explication}
+            "risque": niveau_de(score, niveaux)["nom"], "statut": statut, "motif": explication}
 
 
 def vue_ensemble(conn):
@@ -58,16 +59,20 @@ def vue_ensemble(conn):
 
 
 def chercher_alertes(conn, type=None, statut=None, risque=None, compte=None, limite=10):
-    trouvees = [a for a in lister_alertes(conn, type_=type, statut=statut,
-                                          compte=compte and str(compte).strip().upper())
-                if risque is None or niveau_de(a[4])["code"] == risque]
+    niveaux = lire_niveaux(conn)
+    criteres = {"type_": type, "statut": statut, "compte": compte and str(compte).strip().upper(),
+                "niveau": risque if risque in {c for c, _, _ in niveaux} else None}
+    if risque is not None and criteres["niveau"] is None:
+        return {"total": 0, "alertes": []}  # niveau inconnu : aucune alerte, comme avant
     limite = min(max(int(limite), 1), 20)
-    return {"total": len(trouvees), "alertes": [_resume_alerte(a) for a in trouvees[:limite]]}
+    return {"total": compter_alertes(conn, **criteres),
+            "alertes": [_resume_alerte(a, niveaux)
+                        for a in lister_alertes(conn, **criteres, limite=limite)]}
 
 
 def detail_alerte(conn, numero):
-    a = conn.execute("SELECT id, type, compte, step, score, statut, explication "
-                     "FROM alertes WHERE id = ?", (int(numero),)).fetchone()
+    a = conn.execute("SELECT id, type, compte, step, score, statut, explication, probabilite, "
+                     "bareme_id FROM alertes WHERE id = ?", (int(numero),)).fetchone()
     if a is None:
         return {"erreur": "cette alerte n'existe pas"}
     e = expliquer(conn, a[0], a[1])
@@ -75,8 +80,10 @@ def detail_alerte(conn, numero):
         """SELECT t.step, t.type, t.montant, t.compte_orig, t.compte_dest
            FROM transactions AS t JOIN alerte_transactions AS l ON l.transaction_id = t.id
            WHERE l.alerte_id = ? ORDER BY t.step, t.id""", (a[0],)).fetchall()
-    return {**_resume_alerte(a),
+    return {**_resume_alerte(a, lire_niveaux(conn)),
             "poids_dans_le_score": {nom: round(poids, 2) for nom, _, poids in e["signaux"]},
+            "probabilite_brute_du_modele": None if a[7] is None else round(a[7], 4),
+            "bareme_du_score": a[8],
             "raisons_du_modele": {nom: round(part, 2) for nom, part in e["variables"]},
             "nombre_operations": len(operations),
             "operations": [dict(zip(("step", "type", "montant", "de", "vers"), o))
@@ -100,6 +107,7 @@ def activite_compte(conn, numero):
 
 def regles_detection(conn):
     mini, maxi = d.CIRCUIT_TAILLES
+    b = bareme.lire(conn)
     return {
         "regles": {
             "compte_vide": f"tout le solde est viré, puis au moins {d.VIDE_PART_RETIREE:.0%} est "
@@ -114,8 +122,8 @@ def regles_detection(conn):
             "circuit": f"l'argent revient au départ en {d.CIRCUIT_DUREE} h après {mini} à {maxi} "
                        "virements",
             "modele": "signalé par le modèle d'apprentissage seul, sans règle"},
-        "poids": POIDS, "score": "100 x (1 - (1 - règle) x (1 - modèle))",
-        "risque_score_minimum": {nom: minimum for _, nom, minimum in NIVEAUX}}
+        "bareme_actif": b.id, "poids": b.poids, "score": "100 x (1 - (1 - règle) x (1 - modèle))",
+        "risque_score_minimum": {nom: minimum for _, nom, minimum in b.niveaux}}
 
 
 def _outil(fonction, description, obligatoires=(), **parametres):
@@ -128,10 +136,10 @@ def _outil(fonction, description, obligatoires=(), **parametres):
 OUTILS = {o[0].__name__: o for o in (
     _outil(vue_ensemble, "Chiffres généraux : transactions et alertes par statut, type et risque."),
     _outil(chercher_alertes, "Liste des alertes, de la plus à la moins prioritaire.",
-           type={"type": "string", "enum": [*POIDS, "modele"]},
+           type={"type": "string", "enum": [*bareme.REGLES, "modele"]},
            statut={"type": "string", "enum": ["NOUVELLE", "CONFIRMEE", "REJETEE"],
                    "description": "NOUVELLE = à traiter"},
-           risque={"type": "string", "enum": [c for c, _, _ in NIVEAUX]},
+           risque={"type": "string", "enum": [c for c, _ in bareme.NOMS_NIVEAUX]},
            compte={"type": "string", "description": "numéro de compte, ex. C9000000096"},
            limite={"type": "integer", "minimum": 1, "maximum": 20}),
     _outil(detail_alerte, "Détail d'une alerte : motif, poids du score, opérations.", ["numero"],

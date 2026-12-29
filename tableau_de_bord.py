@@ -1,24 +1,32 @@
 """Chiffres du tableau de bord et de l'administration."""
+import bareme
+
 JOURS = 31
-# Niveaux de risque, d'après le score minimum : choix d'affichage, à ajuster au besoin.
-NIVEAUX = (("eleve", "Élevé", 80), ("moyen", "Moyen", 60), ("faible", "Faible", 0))
+# Niveaux de risque, d'après le score minimum. Valeurs initiales : les seuils en vigueur sont
+# ceux du barème actif (lire_niveaux), que l'administrateur peut changer.
+NIVEAUX = bareme.INITIAL.niveaux
 
 LIBELLES = {"compte_vide": "Compte vidé", "fractionnement": "Fractionnement",
             "compte_mule": "Compte mule", "montant_inhabituel": "Montant inhabituel",
             "circuit": "Circuit", "modele": "Modèle seul"}
 
 
-def niveau_de(score):
-    return next({"code": c, "nom": n} for c, n, minimum in NIVEAUX if score >= minimum)
+def lire_niveaux(conn):
+    return bareme.lire(conn).niveaux
+
+
+def niveau_de(score, niveaux=NIVEAUX):
+    return next({"code": c, "nom": n} for c, n, minimum in niveaux if score >= minimum)
 
 
 def compter_niveaux(conn):
     """Alertes à traiter, par niveau de risque."""
-    totaux = {c: 0 for c, _, _ in NIVEAUX}
+    niveaux = lire_niveaux(conn)
+    totaux = {c: 0 for c, _, _ in niveaux}
     for score, n in conn.execute("SELECT score, COUNT(*) FROM alertes "
                                  "WHERE statut = 'NOUVELLE' GROUP BY score"):
-        totaux[niveau_de(score)["code"]] += n
-    return [{"code": c, "nom": n, "nombre": totaux[c]} for c, n, _ in NIVEAUX]
+        totaux[niveau_de(score, niveaux)["code"]] += n
+    return [{"code": c, "nom": n, "nombre": totaux[c]} for c, n, _ in niveaux]
 
 
 def alertes_voisines(conn, score, step, id_):
