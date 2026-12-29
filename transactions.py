@@ -61,6 +61,10 @@ def soumettre(conn, utilisateur_id, saisie):
     """Valide, enregistre et analyse une transaction saisie. Renvoie son numéro.
 
     Les soldes après l'opération sont calculés : l'analyste ne connaît que ceux d'avant.
+    Conventions de PaySim, vérifiées sur le fichier : un CASH_IN est un dépôt d'espèces chez un
+    agent, il crédite donc l'émetteur (le client) et débite le destinataire (l'agent) ; les
+    autres types débitent l'émetteur et créditent le destinataire. PaySim ne suit pas le solde
+    des marchands (comptes M) : il reste tel quel.
     """
     ligne = {c: str(saisie.get(c, "")).strip() for c in CHAMPS}
     for c in NOMBRES:
@@ -73,9 +77,10 @@ def soumettre(conn, utilisateur_id, saisie):
                               for champ, *reste in (e.split(" : ") for e in erreurs)])
     step, type_, montant, orig, solde_orig, _, dest, solde_dest, *_ = valeurs
     sens = 1 if type_ == "CASH_IN" else -1  # un dépôt crédite l'émetteur
+    apres_dest = solde_dest if dest.startswith("M") else max(0.0, solde_dest - sens * montant)
     complete = (step, type_, montant,
                 orig, solde_orig, max(0.0, solde_orig + sens * montant),
-                dest, solde_dest, max(0.0, solde_dest - sens * montant), None, 0)
+                dest, solde_dest, apres_dest, None, 0)
     with conn:
         enregistrer(conn, None, [complete])
         id_ = conn.execute("SELECT last_insert_rowid()").fetchone()[0]

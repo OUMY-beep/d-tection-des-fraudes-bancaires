@@ -51,6 +51,19 @@ class TestTransactions(Base):
         self.assertEqual((t["nouveau_solde_orig"], t["nouveau_solde_dest"]), (1100.5, 0))
         self.assertIsNone(t["probabilite"])
 
+    def test_soldes_de_chaque_type(self):
+        # Sens observé dans PaySim : seul CASH_IN crédite l'émetteur ; le marchand reste à 0.
+        attendus = {"CASH_IN": ("C2", 1100.5, 0), "CASH_OUT": ("C2", 900.5, 120),
+                    "DEBIT": ("C2", 900.5, 120), "TRANSFER": ("C2", 900.5, 120),
+                    "PAYMENT": ("M2", 900.5, 20)}
+        for type_, (dest, orig_apres, dest_apres) in attendus.items():
+            with self.subTest(type_):
+                t = lire_transaction(self.conn, soumettre(
+                    self.conn, self.ana, {**SAISIE, "type": type_, "nameDest": dest}))
+                self.assertEqual((t["ancien_solde_orig"], t["nouveau_solde_orig"],
+                                  t["ancien_solde_dest"], t["nouveau_solde_dest"]),
+                                 (1000.5, orig_apres, 20, dest_apres))
+
     def test_saisies_refusees(self):
         for champ, valeur in [("amount", "-1"), ("amount", "nan"), ("step", "0"), ("type", "X"),
                               ("nameDest", "C1"), ("nameOrig", ""), ("oldbalanceDest", "")]:
