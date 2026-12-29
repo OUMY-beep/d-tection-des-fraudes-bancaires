@@ -459,8 +459,10 @@ l'alerte, mais envoyée ensuite. Une panne de messagerie ne bloque donc pas l'an
 \section{Conception des données}
 Le schéma relationnel (figure~\ref{fig:schema}) sépare les transactions, les prédictions et les
 alertes. Une prédiction est liée au modèle qui l'a produite, ce qui permet de savoir d'où vient un
-résultat après un changement de modèle. L'historique des alertes ajoute une ligne par événement, et
-la base refuse toute modification ou suppression dans le journal d'activité.
+résultat après un changement de modèle. De même, chaque alerte garde la probabilité brute du modèle,
+le modèle et la version du barème qui ont donné son score ; la table des barèmes conserve toutes les
+versions des poids et des seuils. L'historique des alertes ajoute une ligne par événement, avec ces
+mêmes informations, et la base refuse toute modification ou suppression dans le journal d'activité.
 \figurerapport{schema_base.png}{Schéma relationnel de la base}{schema}
 
 \section{Jeu de données PaySim}
@@ -587,7 +589,7 @@ Le score combine les deux signaux :
 Deux signaux d'accord donnent ainsi une priorité plus élevée qu'un seul. Par exemple, un circuit
 ($r=0{,}70$) que le modèle ne signale pas ($m=0$) obtient 70.
 \begin{table}[htbp]\centering\small
-\caption{Poids des règles et niveaux de risque}\label{tab:poids}
+\caption{Poids des règles et niveaux de risque : valeurs initiales (barème n°~1)}\label{tab:poids}
 \begin{tabular}{@{}lr@{\hspace{1.6cm}}ll@{}}
 \toprule
 \textbf{Règle} & \textbf{Poids} & \textbf{Niveau} & \textbf{Score}\\
@@ -600,8 +602,38 @@ Montant inhabituel & 0,50 & & \\
 \end{tabular}
 \end{table}
 
-Ce score est un ordre de priorité et \textbf{non une probabilité de fraude}. Les poids sont des choix
-métier, à ajuster avec les décisions des analystes.
+Ce score est un ordre de priorité et \textbf{non une probabilité de fraude}. C'est pourquoi la
+probabilité brute du modèle est conservée à part, à côté du score.
+
+\subsection{Un barème versionné}\label{sec:bareme}
+Les valeurs du tableau~\ref{tab:poids} sont nos choix de départ, sans validation par des experts
+métier. Elles forment le barème n°~1. L'administrateur peut modifier les poids et les deux seuils
+depuis l'interface, en indiquant obligatoirement le motif du changement. Chaque changement crée une
+nouvelle version, qui n'est jamais modifiée ensuite, et devient la seule active. Le journal
+d'activité en garde la trace.
+
+Ce versionnement répond à trois besoins :
+\begin{itemize}
+  \item \textbf{Traçabilité :} chaque alerte et chaque événement de son historique indiquent le
+        barème utilisé. Un nouveau poids ne vaut que pour les scores calculés ensuite : les anciennes
+        alertes ne sont pas recalculées, et leur explication reprend les poids qui ont produit leur
+        score. Un changement de seuil reclasse en revanche tout de suite les alertes, car le niveau se
+        déduit du score ; il fixe aussi le score à partir duquel le client est prévenu.
+  \item \textbf{Provenance :} pour chaque poids, l'interface indique la version, l'auteur, la date et
+        le motif qui lui ont donné sa valeur actuelle.
+  \item \textbf{Apprentissage par les décisions :} pour une règle dont $c$ alertes ont été
+        confirmées sur $n$ décisions, l'interface suggère le poids
+        \begin{equation}
+        r' = \frac{c + k\,r}{n + k}, \qquad k = 10,
+        \end{equation}
+        où $r$ est le poids actuel. Le poids actuel compte ainsi comme dix décisions : il domine tant que
+        les décisions sont rares, puis s'efface devant le taux de confirmation observé. Sous trente
+        décisions, la suggestion est marquée comme indicative.
+\end{itemize}
+La suggestion n'est jamais appliquée automatiquement. Les analystes ne jugent que les cas déjà
+signalés, et une alerte confirmée l'est souvent aussi grâce au modèle : le taux de confirmation est
+donc biaisé. C'est à l'administrateur de décider, conformément au principe du projet selon lequel la
+décision reste humaine.
 
 \section{Explication des alertes}
 Chaque alerte est accompagnée d'un motif en clair. Pour une règle, il cite les comptes, les montants
@@ -696,8 +728,8 @@ l'erreur n'est pas réapparue lors de l'essai suivant. Cet exemple montre que la
 reste nécessaire.
 
 \section{Notification du client}
-Une notification est créée lorsqu'une alerte atteint un score de 80 \emph{et} que le titulaire du
-compte paraît victime. Le titulaire d'un compte mule, d'un circuit ou d'un fractionnement n'est pas
+Une notification est créée lorsqu'une alerte atteint le seuil de risque élevé du barème actif (80
+au départ) \emph{et} que le titulaire du compte paraît victime. Le titulaire d'un compte mule, d'un circuit ou d'un fractionnement n'est pas
 prévenu : il est peut-être l'auteur, et le message l'alerterait de l'enquête.
 
 Le message indique une opération inhabituelle, précise qu'aucune fraude n'est confirmée et ne montre
@@ -705,6 +737,15 @@ que les quatre derniers caractères du compte. Par défaut, l'envoi est simulé 
 Un vrai courriel ne peut partir que vers une boîte de test. L'analyste consulte chaque message et son
 état d'envoi (figure~\ref{fig:notifications}) ; l'administrateur peut relancer un envoi échoué.
 \figurerapport{notifications.png}{Suivi des notifications}{notifications}
+
+\section{Réglage du score}
+La page d'administration présente le barème actif. Pour chaque règle, elle affiche le poids, sa
+provenance, le nombre de décisions, le taux de confirmation et le poids suggéré
+(section~\ref{sec:bareme}). L'administrateur peut y saisir de nouveaux poids et de nouveaux seuils.
+Une saisie invalide est refusée : poids hors de 0 à 100~\%, seuil «~moyen~» supérieur ou égal au seuil
+«~élevé~», motif trop court ou aucune valeur changée. L'historique complet des versions est affiché
+sous le formulaire. Sur la page d'une alerte, l'analyste voit la probabilité brute du modèle et le
+numéro du barème, et l'historique de l'alerte les reprend pour chaque événement.
 
 \section{Sécurité}
 \begin{itemize}
@@ -773,7 +814,7 @@ seul. Les informations temporelles et relationnelles apportent donc bien des sig
 donne pas.
 
 \section{Tests de la plateforme}
-Les 102~tests automatiques réussissent. Parmi eux, 15~tests fonctionnels passent par les vraies pages
+Les 114~tests automatiques réussissent. Parmi eux, 15~tests fonctionnels passent par les vraies pages
 et couvrent les sept points demandés par le cahier des charges (tableau~\ref{tab:tests}).
 \begin{table}[htbp]\centering\small
 \caption{Tests fonctionnels}\label{tab:tests}
@@ -808,7 +849,7 @@ subsistent.
 Import & Réalisé par l'analyste, alors que le scénario~1 le confie à l'administrateur\\
 Tableau de bord & Il manque le nombre et le montant des transactions signalées, la répartition par type d'opération et le choix d'une période ; l'administrateur n'y voit pas la répartition par risque\\
 Consultation & Les transactions se filtrent mais ne se trient pas\\
-Paramètres & Réglés dans des fichiers, et non dans l'interface\\
+Paramètres & Les poids et les seuils du score se règlent dans l'interface ; les paramètres des règles (délais, plafonds) restent dans le code\\
 Règles & Pas de règle propre à la hausse soudaine d'activité ni aux relations répétées\\
 Statuts & «~En cours d'analyse~» et «~Clôturée~», cités comme exemples, ne sont pas repris\\
 Assistant & Ne filtre pas les alertes par période\\
@@ -820,8 +861,9 @@ Assistant & Ne filtre pas les alertes par période\\
 \begin{itemize}
   \item \textbf{Données simulées :} les fraudes de PaySim suivent presque toutes un même schéma, et
         les cas ajoutés sont artificiels.
-  \item \textbf{Seuils et poids :} ils reposent sur nos choix et n'ont pas été validés par des
-        analystes.
+  \item \textbf{Seuils et poids :} les valeurs initiales reposent sur nos choix et n'ont pas été
+        validées par des analystes. Le barème peut désormais être ajusté avec leurs décisions, mais
+        la démonstration n'en contient pas assez pour que les poids suggérés soient fiables.
   \item \textbf{Usage local :} l'application n'écoute que sur l'ordinateur. Une mise en ligne
         demanderait HTTPS et une base adaptée à plusieurs utilisateurs.
   \item \textbf{Assistant externe :} les données utiles à la réponse sont transmises à OpenRouter. De
@@ -853,7 +895,8 @@ Plusieurs prolongements sont envisageables :
   \item évaluer la détection sur des données plus variées, où les comptes émettent et reçoivent
         régulièrement ;
   \item comparer alors les règles à des réseaux de neurones sur graphes, statiques et temporels ;
-  \item ajuster les poids et les seuils à partir des décisions des analystes ;
+  \item valider les poids suggérés sur un volume suffisant de décisions, en corrigeant le biais
+        dû au fait que les analystes ne voient que les cas signalés ;
   \item héberger le modèle de langage en interne et évaluer ses réponses sur un ensemble de questions
         de référence.
 \end{itemize}

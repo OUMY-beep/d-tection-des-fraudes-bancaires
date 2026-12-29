@@ -71,6 +71,9 @@ entity alertes {
   traitee_par : INTEGER <<FK>>
   date_traitement : TEXT
   commentaire : TEXT
+  probabilite : REAL
+  modele_id : INTEGER <<FK>>
+  bareme_id : INTEGER <<FK>>
 }
 entity alerte_transactions {
   * alerte_id : INTEGER <<PK, FK>>
@@ -85,6 +88,19 @@ entity historique_alertes {
   * score : INTEGER
   utilisateur_id : INTEGER <<FK>>
   commentaire : TEXT
+  probabilite : REAL
+  bareme_id : INTEGER <<FK>>
+}
+entity baremes {
+  * id : INTEGER <<PK>>
+  --
+  * date_creation : TEXT
+  auteur_id : INTEGER <<FK>>
+  * poids : TEXT <<JSON>>
+  * seuil_eleve : INTEGER
+  * seuil_moyen : INTEGER
+  * motif : TEXT
+  * actif : INTEGER
 }
 entity utilisateurs {
   * id : INTEGER <<PK>>
@@ -131,4 +147,8 @@ utilisateurs |o--o{ alertes : traitee_par
 utilisateurs |o--o{ journal_activite : auteur
 utilisateurs |o--o{ journal_activite : cible
 alertes ||--o| notifications
+modeles |o--o{ alertes
+baremes ||--o{ alertes
+baremes |o--o{ historique_alertes
+utilisateurs |o--o{ baremes : auteur
 @enduml

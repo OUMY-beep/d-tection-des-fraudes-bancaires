@@ -1,8 +1,8 @@
 # Tableau de tests
 
-Écrit par `pytest --tableau` le 27/12/2026 à 11:27, à partir des résultats de cette exécution. Ne pas modifier à la main.
+Écrit par `pytest --tableau` le 29/12/2026 à 11:52, à partir des résultats de cette exécution. Ne pas modifier à la main.
 
-**102 tests réussis sur 102**, dont 15 tests fonctionnels.
+**114 tests réussis sur 114**, dont 15 tests fonctionnels.
 
 ## Tests fonctionnels (cahier des charges, §10.2)
 
@@ -63,6 +63,7 @@ Ils passent par les vraies pages de l'application, avec une base temporaire et l
 | Fichier | Réussis | Échoués | Non exécutés |
 |---|---|---|---|
 | `test_assistant.py` | 12 | 0 | 0 |
+| `test_bareme.py` | 10 | 0 | 0 |
 | `test_connexion.py` | 15 | 0 | 0 |
 | `test_demonstration.py` | 2 | 0 | 0 |
 | `test_detecter.py` | 3 | 0 | 0 |
@@ -71,6 +72,6 @@ Ils passent par les vraies pages de l'application, avec une base temporaire et l
 | `test_fonctionnels.py` | 15 | 0 | 0 |
 | `test_import.py` | 8 | 0 | 0 |
 | `test_modele.py` | 4 | 0 | 0 |
-| `test_moteur.py` | 7 | 0 | 0 |
+| `test_moteur.py` | 8 | 0 | 0 |
 | `test_notifications.py` | 12 | 0 | 0 |
-| `test_pages.py` | 9 | 0 | 0 |
+| `test_pages.py` | 10 | 0 | 0 |

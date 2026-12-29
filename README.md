@@ -40,7 +40,7 @@ modèle : dans ce cas, le placer à la racine du projet.
 | Comptes, journal, réglages | `utilisateurs.py`, `journal.py`, `reglages.py` |
 | Import et base | `importer_csv.py`, `sql/` |
 | Modèle | `variables.py`, `entrainer_modeles.py`, `motifs.py`, `modeles/` |
-| Règles, score et alertes | `detecteurs.py`, `moteur.py`, `detecter.py` |
+| Règles, score et alertes | `detecteurs.py`, `moteur.py`, `bareme.py` (poids et seuils versionnés), `detecter.py` |
 | Assistant et notifications | `assistant.py`, `notifications.py` |
 | Démonstrations | `demonstration.py`, `scenario*.py` |
 
