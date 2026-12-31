@@ -20,9 +20,9 @@ La session se ferme après 30 minutes d'inactivité : se connecter juste avant d
 | Temps | Voix | À montrer | À dire |
 |---|---|---|---|
 | 0:00 | A | Page de titre du rapport | Une transaction peut paraître normale seule et suspecte avec les autres. L'application repère ces cas, les explique, et laisse l'analyste décider. |
-| 1:00 | A | Diagramme d'architecture | Un modèle juge chaque transaction, cinq règles regardent le temps et les relations. Le moteur combine les deux en un score. |
+| 1:00 | A | Diagramme d'architecture | Un modèle juge chaque transaction, sept règles regardent le temps et les relations. Le moteur combine les deux en un score. |
 | 2:00 | B | Fenêtre administrateur : ouvrir `/alertes` | Chaque rôle a ses pages. Ici l'accès est refusé, et ce refus est inscrit au journal. |
-| 2:45 | A | Analyste : Transactions, importer `demo_paysim.csv` | 5 245 lignes contrôlées, enregistrées et analysées en quelques secondes : 99 alertes. |
+| 2:45 | A | Analyste : Transactions, importer `demo_paysim.csv` | 5 477 lignes contrôlées, enregistrées et analysées en quelques secondes : 119 alertes. |
 | 3:45 | A | Tableau de bord | Les alertes par type et par jour, et celles à traiter en premier. |
 | 4:30 | B | Alertes, type « Compte mule », ouvrir l'alerte 21 | Huit comptes alimentent le même compte, vidé ensuite. Le score est une priorité, pas une probabilité. |
 | 6:00 | B | Alerte 31, puis son compte, puis une période | De petits paiements, puis 444 755 d'un coup, contre 953 d'habitude. Les indicateurs suivent la période choisie. |

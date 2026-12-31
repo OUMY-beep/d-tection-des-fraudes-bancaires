@@ -121,8 +121,10 @@ enum TypeTransaction {
 }
 enum StatutAlerte {
   NOUVELLE
+  EN_COURS
   CONFIRMEE
   REJETEE
+  CLOTUREE
 }
 
 Utilisateur <|-- Analyste

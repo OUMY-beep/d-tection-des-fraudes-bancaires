@@ -26,7 +26,7 @@ else données valides
   S -> S : fraudePredite = (probabilité >= seuil)
   S -> B : enregistrer la prédiction
   B --> S : prediction_id
-  S -> S : appliquer les 5 règles
+  S -> S : appliquer les 7 règles
   opt fraudePredite = vrai ou règle déclenchée
     S -> B : créer l'alerte (statut NOUVELLE)
     opt risque élevé et titulaire probablement victime

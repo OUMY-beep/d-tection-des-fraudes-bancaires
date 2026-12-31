@@ -11,6 +11,7 @@
 \usepackage{setspace}
 \usepackage{graphicx}
 \usepackage{xcolor}
+\usepackage{tikz}
 \usepackage{amsmath}
 \usepackage{booktabs}
 \usepackage{tabularx}
@@ -38,6 +39,9 @@
 \definecolor{bleu}{RGB}{20,61,107}
 \definecolor{gris}{RGB}{90,98,110}
 \definecolor{fond}{RGB}{244,246,250}
+\definecolor{vertemsi}{RGB}{0,153,68}
+\definecolor{rougeemsi}{RGB}{140,22,40}
+\definecolor{orangeemsi}{RGB}{214,120,30}
 \onehalfspacing
 \setlength{\emergencystretch}{2em}
 \captionsetup{font=small,labelfont=bf}
@@ -72,28 +76,45 @@
 
 % ================================================================ Page de garde
 \begin{titlepage}
+\newgeometry{top=2cm,bottom=2cm,left=3cm,right=2.4cm}
+\begin{tikzpicture}[remember picture,overlay]
+  % Bande verte verticale et carré rouge en bas à gauche
+  \fill[vertemsi] ([xshift=1.2cm,yshift=-3.6cm]current page.north west)
+    rectangle ([xshift=1.75cm,yshift=2.6cm]current page.south west);
+  \fill[rougeemsi] ([xshift=1.2cm,yshift=1.2cm]current page.south west)
+    rectangle ([xshift=1.75cm,yshift=1.75cm]current page.south west);
+  % Logo de l'école en haut à gauche
+  \node[anchor=north west,inner sep=0pt] at ([xshift=1.2cm,yshift=-1.2cm]current page.north west)
+    {\includegraphics[width=6.5cm]{logo_ecole.png}};
+  % Logo Honoris en haut à droite
+  \node[anchor=north east,inner sep=0pt] at ([xshift=-1.2cm,yshift=-1.2cm]current page.north east)
+    {\includegraphics[height=1.6cm]{honoris.png}};
+\end{tikzpicture}\par
 \centering
-\includegraphics[width=7.5cm]{logo_ecole.png}\par\vspace{0.6cm}
-{\Large\bfseries École Marocaine des Sciences de l'Ingénieur (EMSI)\par}
+\vspace*{3.2cm}
+{\color{gris}\scshape Année universitaire : \annee\par}
+\vspace{1.4cm}
+{\huge Rapport de projet de fin d'année\par}
 \vspace{0.3cm}
-{\large Filière : \filiere\par}
-\vspace{2.2cm}
-{\Large\scshape Rapport de Projet de Fin d'Année\par}
-\vspace{0.4cm}
-{\large Année universitaire \annee\par}
-\vspace{1.8cm}
-\rule{\textwidth}{1.2pt}\par\vspace{0.5cm}
+{\large\bfseries Filière \filiere\par}
+\vspace{1.2cm}
+{\large\bfseries Sous le thème\par}
+\vspace{0.8cm}
+{\color{gris!50}\rule{0.75\textwidth}{0.4pt}}\par\vspace{0.5cm}
+\begin{minipage}{0.85\textwidth}\centering
 {\Large\bfseries\color{bleu}\sloppy\hyphenpenalty=10000\titreprojet\par}
-\vspace{0.4cm}\rule{\textwidth}{1.2pt}\par
-\vspace{2.2cm}
-\begin{minipage}[t]{0.48\textwidth}\raggedright
-{\bfseries Réalisé par :}\\[4pt]\auteurA\\\auteurB
-\end{minipage}\hfill
-\begin{minipage}[t]{0.48\textwidth}\raggedleft
-{\bfseries Encadré par :}\\[4pt]\encadrante
-\end{minipage}
+\end{minipage}\par
+\vspace{0.5cm}{\color{gris!50}\rule{0.75\textwidth}{0.4pt}}\par
 \vfill
+\raggedright
+{\bfseries\color{rougeemsi}Réalisé par :}\par\vspace{2pt}
+\auteurA\par\auteurB\par
+\vspace{0.8cm}
+{\bfseries\color{rougeemsi}Encadré par :}\par\vspace{2pt}
+{\color{orangeemsi}Encadrante de l'école :} \encadrante\par
+\vspace{1.5cm}
 \end{titlepage}
+\restoregeometry
 
 \pagenumbering{roman}
 \setcounter{page}{2}
@@ -118,7 +139,7 @@ une fois reliée à d'autres. Ce projet conçoit et réalise une plateforme web 
 transactions, repère celles qui paraissent frauduleuses et les présente à un analyste sous forme
 d'alertes expliquées.
 
-La détection combine un modèle d'apprentissage supervisé et cinq règles qui exploitent la
+La détection combine un modèle d'apprentissage supervisé et sept règles qui exploitent la
 chronologie des opérations et le graphe des comptes. Leurs résultats sont réunis dans un score de
 priorité. L'analyste examine ensuite l'alerte, visualise les relations entre les comptes, interroge
 un assistant conversationnel relié aux données, puis prend sa décision. Le client concerné reçoit
@@ -139,7 +160,7 @@ A banking transaction may look legitimate on its own and become suspicious once 
 others. This project designs and builds a web platform that imports transactions, identifies those
 that appear fraudulent and presents them to an analyst as explained alerts.
 
-Detection combines a supervised learning model with five rules based on the order of operations and
+Detection combines a supervised learning model with seven rules based on the order of operations and
 the graph of accounts. Their results are merged into a priority score. The analyst then reviews the
 alert, explores the relations between accounts, questions a conversational assistant connected to
 the data, and makes the decision. The customer concerned receives a cautious notification through a
@@ -444,8 +465,9 @@ La figure~\ref{fig:seqsoumettre} montre le traitement d'une transaction saisie. 
 enregistrée, évaluée par le modèle actif puis par les règles.
 \figurerapport[width=0.88\textwidth]{sequence_soumettre_transaction.png}{Séquence : soumettre une transaction}{seqsoumettre}
 
-Lors du traitement d'une alerte (figure~\ref{fig:seqtraiter}), la mise à jour n'a lieu que si l'alerte
-est encore nouvelle. Deux analystes ne peuvent donc pas décider en même temps de la même alerte.
+Lors du traitement d'une alerte (figure~\ref{fig:seqtraiter}), la décision n'est enregistrée que si
+l'alerte n'a pas encore de décision, c'est-à-dire si elle est nouvelle ou en cours d'analyse. Deux
+analystes ne peuvent donc pas décider en même temps de la même alerte.
 \figurerapport[width=0.9\textwidth]{sequence_traiter_alerte.png}{Séquence : traiter une alerte}{seqtraiter}
 
 Pour l'assistant (figure~\ref{fig:seqassistant}), le modèle de langage n'accède jamais directement à la
@@ -510,8 +532,8 @@ donc presque absentes, ce qui limite fortement l'intérêt d'un GNN sur ces donn
 cas ont été simulés pour vérifier les règles de graphe.
 
 \section{Fichier de démonstration}
-Le fichier de démonstration compte 5~245 lignes : 4~950 transactions tirées de PaySim, dont
-50~fraudes, et 295 lignes simulées. Celles-ci forment 50~cas, soit dix pour chacun des cinq
+Le fichier de démonstration compte 5~477 lignes : 4~950 transactions tirées de PaySim, dont
+50~fraudes, et 527 lignes simulées. Celles-ci forment 70~cas, soit dix pour chacun des sept
 comportements recherchés, avec leur historique. Ce fichier ne sert ni à entraîner ni à évaluer le
 modèle.
 
@@ -559,8 +581,12 @@ décision est celui qui maximise le score F1 \emph{sur la validation}. La règle
 de lire le test, est de prendre le meilleur modèle sur la validation et, à égalité, le plus simple.
 
 \section{Règles temporelles et de graphe}
-Cinq règles parcourent les opérations dans l'ordre du temps (tableau~\ref{tab:regles}). Aucune
-n'utilise l'étiquette de fraude.
+Sept règles parcourent les opérations dans l'ordre du temps (tableau~\ref{tab:regles}). Aucune
+n'utilise l'étiquette de fraude. Elles couvrent les cinq comportements suspects du cahier des charges
+(§7.4) : la hausse d'activité (A), les transferts rapprochés (B, fractionnement), la concentration
+puis la redistribution (C, compte mule), les transactions circulaires (D) et le changement de
+comportement (E), vu sous l'angle des montants (montant inhabituel) et des partenaires (nouveaux
+partenaires).
 \begin{table}[htbp]\centering\small
 \caption{Règles de détection}\label{tab:regles}
 \begin{tabularx}{\textwidth}{@{}L{3.1cm}L{2.1cm}Y@{}}
@@ -570,11 +596,19 @@ n'utilise l'étiquette de fraude.
 Compte vidé & Temporelle & Tout le solde est viré, puis au moins 90~\% sont retirés en 2~h par le destinataire\\
 Fractionnement & Temporelle & Au moins 5 virements de moins de 10~000 vers un même compte en 24~h, pour au moins 10~000 au total\\
 Montant inhabituel & Temporelle & Montant supérieur à 10~fois la médiane du compte, avec au moins 5 opérations passées et 10~000 au minimum\\
+Hausse d'activité & Temporelle & Au moins 5 opérations en 24~h, soit au moins 4~fois le rythme quotidien des 7~jours précédents (au moins 3 opérations de référence)\\
 Compte mule & Graphe & Au moins 4 émetteurs en 24~h, puis au moins 80~\% des fonds ressortent\\
 Circuit & Graphe & L'argent revient au départ en 24~h, après 3 à 5 virements\\
+Nouveaux partenaires & Graphe & Au moins 3 virements vers des comptes jamais payés en 24~h, pour au moins 10~000 au total, après au moins 5 opérations\\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+L'analyse est incrémentale. Les règles ont besoin de l'historique des comptes et le relisent, mais
+seules les détections qui contiennent une transaction arrivée depuis la dernière analyse sont
+examinées ; la base retient le numéro de la dernière transaction analysée. Sans nouvelle transaction,
+les règles ne sont pas relancées. Cette méthode suppose que les transactions arrivent dans l'ordre
+du temps, ce qui est le cas de PaySim et de la saisie.
 
 \section{Score et niveaux de risque}
 Chaque règle a un poids $r$ (tableau~\ref{tab:poids}), choisi selon la gravité du comportement. Le
@@ -589,15 +623,15 @@ Le score combine les deux signaux :
 Deux signaux d'accord donnent ainsi une priorité plus élevée qu'un seul. Par exemple, un circuit
 ($r=0{,}70$) que le modèle ne signale pas ($m=0$) obtient 70.
 \begin{table}[htbp]\centering\small
-\caption{Poids des règles et niveaux de risque : valeurs initiales (barème n°~1)}\label{tab:poids}
+\caption{Poids des règles et niveaux de risque : valeurs initiales (barème n°~2)}\label{tab:poids}
 \begin{tabular}{@{}lr@{\hspace{1.6cm}}ll@{}}
 \toprule
 \textbf{Règle} & \textbf{Poids} & \textbf{Niveau} & \textbf{Score}\\
 \midrule
 Compte vidé, compte mule & 0,80 & Élevé & 80 et plus\\
 Circuit & 0,70 & Moyen & de 60 à 79\\
-Fractionnement & 0,60 & Faible & moins de 60\\
-Montant inhabituel & 0,50 & & \\
+Fractionnement, hausse d'activité & 0,60 & Faible & moins de 60\\
+Montant inhabituel, nouveaux partenaires & 0,50 & & \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -607,7 +641,8 @@ probabilité brute du modèle est conservée à part, à côté du score.
 
 \subsection{Un barème versionné}\label{sec:bareme}
 Les valeurs du tableau~\ref{tab:poids} sont nos choix de départ, sans validation par des experts
-métier. Elles forment le barème n°~1. L'administrateur peut modifier les poids et les deux seuils
+métier. Le barème n°~1 portait sur les cinq premières règles ; le n°~2 reprend ses valeurs et ajoute
+le poids des deux nouvelles. L'administrateur peut modifier les poids et les deux seuils
 depuis l'interface, en indiquant obligatoirement le motif du changement. Chaque changement crée une
 nouvelle version, qui n'est jamais modifiée ensuite, et devient la seule active. Le journal
 d'activité en garde la trace.
@@ -695,8 +730,12 @@ rester lisible, il se limite aux flux de l'alerte et à dix autres opérations d
 plus. Chaque compte mène à sa page.
 \figurerapport[width=0.86\textwidth]{graphe.png}{Sous-graphe : huit émetteurs, puis un retrait}{graphe}
 
-L'analyste confirme ou rejette l'alerte, avec une note. La décision est définitive ; son auteur et sa
-date sont conservés dans l'historique.
+Les statuts suivent le cahier des charges (§8.5). Une alerte est créée «~Nouvelle~». L'analyste
+peut la prendre en charge : elle passe «~En cours d'analyse~», reste dans la liste des alertes à
+traiter et peut encore être complétée par le moteur. Il la confirme ou la rejette ensuite, avec une
+note ; la décision est définitive. Il clôture enfin le dossier ; l'alerte clôturée garde sa décision.
+À tout moment, il peut ajouter une observation sans changer le statut. Chaque action est inscrite
+dans l'historique avec son auteur et sa date.
 
 \section{Évolution d'un compte}
 La page d'un compte (figure~\ref{fig:compte}) présente l'évolution du solde et des montants. L'analyste
@@ -730,7 +769,9 @@ reste nécessaire.
 \section{Notification du client}
 Une notification est créée lorsqu'une alerte atteint le seuil de risque élevé du barème actif (80
 au départ) \emph{et} que le titulaire du compte paraît victime. Le titulaire d'un compte mule, d'un circuit ou d'un fractionnement n'est pas
-prévenu : il est peut-être l'auteur, et le message l'alerterait de l'enquête.
+prévenu : il est peut-être l'auteur, et le message l'alerterait de l'enquête. Une hausse soudaine
+d'activité ou des virements vers des inconnus font en revanche penser à un compte détourné : son
+titulaire est prévenu, car il peut confirmer ou démentir ces opérations.
 
 Le message indique une opération inhabituelle, précise qu'aucune fraude n'est confirmée et ne montre
 que les quatre derniers caractères du compte. Par défaut, l'envoi est simulé vers une adresse fictive.
@@ -801,20 +842,22 @@ permet pas de prévoir les performances dans une vraie banque.
 \section{Apport des règles}
 La figure~\ref{fig:resultats} montre, à droite, la part des fraudes simulées que les modèles
 retrouvent. Le compte vidé est bien détecté ; le fractionnement, le circuit et le montant inhabituel ne
-le sont pas du tout. Pour le compte mule, seul le retrait final est repéré.
+le sont pas du tout. Pour le compte mule, seul le retrait final est repéré. Les cas de hausse
+d'activité et de nouveaux partenaires, ajoutés après l'entraînement, ne figurent pas sur la figure ;
+le modèle retenu n'en retrouve aucune opération (0 sur 78 et 0 sur 34).
 \figurerapport{06_resultats_modeles.png}{Rappel sur le test et fraudes simulées détectées par les modèles}{resultats}
 
-Les cinq règles retrouvent les 50~cas simulés, sans détection en trop. Cela vérifie leur
+Les sept règles retrouvent les 70~cas simulés, sans détection en trop. Cela vérifie leur
 fonctionnement, mais \textbf{ne mesure pas leur efficacité réelle} : nous avons choisi les seuils en
 connaissant ces cas. Sur le premier million de lignes de PaySim, elles ne signalent rien, ce qui
 s'explique par la rareté des relations entre comptes.
 
-Sur le fichier de démonstration, la plateforme crée 99~alertes : 50 par les règles et 49 par le modèle
-seul. Les informations temporelles et relationnelles apportent donc bien des signaux que le modèle ne
+Sur le fichier de démonstration, la plateforme crée 119~alertes : 70 par les règles et 49 par le
+modèle seul. Les informations temporelles et relationnelles apportent donc bien des signaux que le modèle ne
 donne pas.
 
 \section{Tests de la plateforme}
-Les 114~tests automatiques réussissent. Parmi eux, 15~tests fonctionnels passent par les vraies pages
+Les 119~tests automatiques réussissent. Parmi eux, 15~tests fonctionnels passent par les vraies pages
 et couvrent les sept points demandés par le cahier des charges (tableau~\ref{tab:tests}).
 \begin{table}[htbp]\centering\small
 \caption{Tests fonctionnels}\label{tab:tests}
@@ -822,11 +865,11 @@ et couvrent les sept points demandés par le cahier des charges (tableau~\ref{ta
 \toprule
 \textbf{Fonctionnalité} & \textbf{Tests} & \textbf{Résultat observé} & \textbf{État}\\
 \midrule
-Import valide et fichier incorrect & TF-01 à 03 & 5~245 lignes sur 5~245 ; fichier incorrect refusé ; ligne invalide écartée & Conforme\\
-Détection et score & TF-04, 05 & 99 alertes ; virement suspect signalé, paiement ordinaire non & Conforme\\
+Import valide et fichier incorrect & TF-01 à 03 & 5~477 lignes sur 5~477 ; fichier incorrect refusé ; ligne invalide écartée & Conforme\\
+Détection et score & TF-04, 05 & 119 alertes ; virement suspect signalé, paiement ordinaire non & Conforme\\
 Graphe des relations & TF-06 & 10 comptes dessinés et reliés à leurs opérations & Conforme\\
 Période et indicateurs & TF-07, 08 & Indicateurs recalculés ; période vide ou inversée expliquée & Conforme\\
-Alerte et historique & TF-09 & Statut modifié une seule fois, deux événements conservés & Conforme\\
+Alerte et historique & TF-09 & Nouvelle, en cours, confirmée puis clôturée ; second avis refusé ; cinq événements conservés avec leur auteur & Conforme\\
 Contrôle d'accès & TF-10, 11 & 11 accès refusés, tous inscrits au journal & Conforme\\
 Notifications & TF-12 à 15 & 58 messages pour 58 alertes concernées, sans doublon ; échec tracé puis relancé & Conforme\\
 \bottomrule
@@ -850,8 +893,7 @@ Import & Réalisé par l'analyste, alors que le scénario~1 le confie à l'admin
 Tableau de bord & Il manque le nombre et le montant des transactions signalées, la répartition par type d'opération et le choix d'une période ; l'administrateur n'y voit pas la répartition par risque\\
 Consultation & Les transactions se filtrent mais ne se trient pas\\
 Paramètres & Les poids et les seuils du score se règlent dans l'interface ; les paramètres des règles (délais, plafonds) restent dans le code\\
-Règles & Pas de règle propre à la hausse soudaine d'activité ni aux relations répétées\\
-Statuts & «~En cours d'analyse~» et «~Clôturée~», cités comme exemples, ne sont pas repris\\
+Règles & Pas de règle propre aux relations répétées entre les mêmes comptes\\
 Assistant & Ne filtre pas les alertes par période\\
 \bottomrule
 \end{tabularx}

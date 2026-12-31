@@ -1,4 +1,4 @@
-"""Cinq détecteurs fondés sur le temps et sur le graphe des comptes.
+"""Sept détecteurs fondés sur le temps et sur le graphe des comptes.
 
 Usage : python detecteurs.py [--base fraude.db]
 
@@ -30,6 +30,15 @@ INHABITUEL_MINIMUM = 10_000
 CIRCUIT_DUREE = 24
 CIRCUIT_TAILLES = (3, 5)   # un aller-retour (2) peut être un simple remboursement
 CIRCUIT_PART_CONSERVEE = 0.8
+HAUSSE_DUREE = 24
+HAUSSE_REFERENCE = 7 * 24  # période qui donne le rythme habituel, juste avant
+HAUSSE_REFERENCE_MINIMUM = 3  # opérations de référence nécessaires
+HAUSSE_NOMBRE = 5          # opérations au moins dans la période
+HAUSSE_FACTEUR = 4         # fois le nombre habituel par jour
+PARTENAIRES_HISTORIQUE = 5  # opérations antérieures nécessaires
+PARTENAIRES_DUREE = 24
+PARTENAIRES_NOMBRE = 3     # bénéficiaires jamais vus
+PARTENAIRES_MINIMUM = 10_000  # total viré vers eux
 
 
 class Operation(NamedTuple):
@@ -180,7 +189,86 @@ def circuit(g):
                                 + " > ".join([*(o.orig for o in chemin), compte]))
 
 
-DETECTEURS = [compte_vide, fractionnement, compte_mule, montant_inhabituel, circuit]
+def _rafales(evenements, duree, retenir):
+    """Groupes d'événements rapprochés : réunit les fenêtres de duree heures que retenir
+    accepte, et rend un groupe dès qu'une fenêtre ne l'est plus."""
+    groupe, debut = {}, 0
+    for fin, e in enumerate(evenements):
+        while e.step - evenements[debut].step >= duree:
+            debut += 1
+        fenetre = evenements[debut:fin + 1]
+        if retenir(fenetre):
+            groupe.update((o.id, o) for o in fenetre)
+        elif groupe:
+            yield list(groupe.values())
+            groupe = {}
+    if groupe:
+        yield list(groupe.values())
+
+
+def hausse_activite(g):
+    """Temporel : bien plus d'opérations en une journée que le rythme habituel du compte."""
+    for compte, sorties in g.sortants.items():
+        if len(sorties) < HAUSSE_REFERENCE_MINIMUM + HAUSSE_NOMBRE:
+            continue
+        steps = [o.step for o in sorties]
+
+        def habituel(fenetre):
+            """Opérations par jour pendant la période de référence, avant la fenêtre.
+
+            Un compte plus récent que la période est mesuré depuis sa première opération."""
+            debut = fenetre[-1].step - HAUSSE_DUREE + 1
+            n = (bisect_left(steps, debut)
+                 - bisect_left(steps, debut - HAUSSE_REFERENCE))
+            observee = debut - max(debut - HAUSSE_REFERENCE, steps[0])
+            return n, n * 24 / max(observee, 1)
+
+        def retenir(fenetre):
+            n, par_jour = habituel(fenetre)
+            return (len(fenetre) >= HAUSSE_NOMBRE and n >= HAUSSE_REFERENCE_MINIMUM
+                    and len(fenetre) >= HAUSSE_FACTEUR * par_jour)
+
+        for groupe in _rafales(sorties, HAUSSE_DUREE, retenir):
+            groupe.sort()
+            _, par_jour = habituel(groupe[:1])
+            yield Detection("hausse_activite", compte, groupe[-1].step,
+                            tuple(o.id for o in groupe),
+                            f"{len(groupe)} opérations en {groupe[-1].step - groupe[0].step + 1} h "
+                            f"contre {par_jour:.1f} par jour d'habitude".replace(".", ","))
+
+
+def nouveaux_partenaires(g):
+    """Graphe : le compte vire soudain vers plusieurs bénéficiaires qu'il n'a jamais payés."""
+    for compte, sorties in g.sortants.items():
+        if len(sorties) < PARTENAIRES_HISTORIQUE + PARTENAIRES_NOMBRE:
+            continue
+        connus, nouveaux = set(), []
+        for i, op in enumerate(sorties):
+            if (op.type == "TRANSFER" and op.dest not in connus
+                    and i >= PARTENAIRES_HISTORIQUE):
+                nouveaux.append((op, len(connus), i))
+            connus.add(op.dest)
+        if len(nouveaux) < PARTENAIRES_NOMBRE:
+            continue
+        avant = {op.id: (habituels, i) for op, habituels, i in nouveaux}
+
+        def retenir(fenetre):
+            return (len(fenetre) >= PARTENAIRES_NOMBRE
+                    and sum(o.montant for o in fenetre) >= PARTENAIRES_MINIMUM)
+
+        for groupe in _rafales([op for op, _, _ in nouveaux], PARTENAIRES_DUREE, retenir):
+            groupe.sort()
+            habituels, historique = avant[groupe[0].id]
+            total = sum(o.montant for o in groupe)
+            yield Detection("nouveaux_partenaires", compte, groupe[-1].step,
+                            tuple(o.id for o in groupe),
+                            f"{len(groupe)} nouveaux bénéficiaires en "
+                            f"{groupe[-1].step - groupe[0].step + 1} h, total {nombre(total)}, "
+                            f"après {historique} opérations vers {habituels} comptes connus")
+
+
+DETECTEURS = [compte_vide, fractionnement, compte_mule, montant_inhabituel, circuit,
+              hausse_activite, nouveaux_partenaires]
 
 
 def analyser(operations):
@@ -195,7 +283,7 @@ def lire_operations(conn):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Applique les 5 détecteurs à la base.")
+    p = argparse.ArgumentParser(description="Applique les détecteurs à la base.")
     p.add_argument("--base", type=Path, default=BASE)
     conn = ouvrir_base(p.parse_args().base)
     operations = lire_operations(conn)

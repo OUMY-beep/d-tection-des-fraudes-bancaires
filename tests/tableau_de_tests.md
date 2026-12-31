@@ -1,8 +1,8 @@
 # Tableau de tests
 
-Écrit par `pytest --tableau` le 29/12/2026 à 11:52, à partir des résultats de cette exécution. Ne pas modifier à la main.
+Écrit par `pytest --tableau` le 31/12/2026 à 18:39, à partir des résultats de cette exécution. Ne pas modifier à la main.
 
-**114 tests réussis sur 114**, dont 15 tests fonctionnels.
+**119 tests réussis sur 119**, dont 15 tests fonctionnels.
 
 ## Tests fonctionnels (cahier des charges, §10.2)
 
@@ -12,7 +12,7 @@ Ils passent par les vraies pages de l'application, avec une base temporaire et l
 
 | N° | Étapes | Résultat attendu | Résultat obtenu | État |
 |---|---|---|---|---|
-| TF-01 | Importer le CSV de démonstration, puis ouvrir la liste et un détail | Toutes les lignes sont enregistrées et consultables | 5245 lignes sur 5245 ; liste et détail affichés | Conforme |
+| TF-01 | Importer le CSV de démonstration, puis ouvrir la liste et un détail | Toutes les lignes sont enregistrées et consultables | 5477 lignes sur 5477 ; liste et détail affichés | Conforme |
 | TF-02 | Importer un fichier sans les colonnes obligatoires | Import refusé avec un message, rien n'est enregistré | Import refusé, 0 transaction enregistrée | Conforme |
 | TF-03 | Importer un fichier avec une ligne valide et une ligne à montant négatif | La ligne valide est gardée, l'autre est écartée avec sa raison | 1 ligne gardée, 1 rejetée et listée dans le rapport téléchargé | Conforme |
 
@@ -20,7 +20,7 @@ Ils passent par les vraies pages de l'application, avec une base temporaire et l
 
 | N° | Étapes | Résultat attendu | Résultat obtenu | État |
 |---|---|---|---|---|
-| TF-04 | Importer le fichier de démonstration, puis ouvrir l'alerte prioritaire | Les alertes sont créées ; score, niveau de risque et facteurs sont affichés | 99 alertes de 6 types ; première : score 100, risque élevé | Conforme |
+| TF-04 | Importer le fichier de démonstration, puis ouvrir l'alerte prioritaire | Les alertes sont créées ; score, niveau de risque et facteurs sont affichés | 119 alertes de 8 types ; première : score 100, risque élevé | Conforme |
 | TF-05 | Saisir un virement de tout le solde, puis un paiement ordinaire | Le virement est jugé suspect et crée une alerte, le paiement non | Virement : alerte de score 100 ; paiement : aucune alerte | Conforme |
 
 ### 3. Explorer les relations entre comptes sur un graphe transactionnel
@@ -40,7 +40,7 @@ Ils passent par les vraies pages de l'application, avec une base temporaire et l
 
 | N° | Étapes | Résultat attendu | Résultat obtenu | État |
 |---|---|---|---|---|
-| TF-09 | Créer une alerte, la confirmer avec une note, puis tenter de la rejeter | Le statut change une fois ; création et décision restent dans l'historique | Nouvelle, puis Confirmée ; second changement refusé ; 2 événements dans l'historique | Conforme |
+| TF-09 | Créer une alerte, la prendre en charge, la commenter, la confirmer avec une note, tenter de la rejeter, puis la clôturer | Nouvelle, En cours, Confirmée puis Clôturée ; le rejet est refusé ; chaque action reste dans l'historique avec son auteur | Nouvelle, En cours, Confirmée puis Clôturée ; rejet refusé ; 5 événements dans l'historique, auteur compris | Conforme |
 
 ### 6. Vérifier le contrôle d'accès selon le profil utilisateur
 
@@ -67,11 +67,11 @@ Ils passent par les vraies pages de l'application, avec une base temporaire et l
 | `test_connexion.py` | 15 | 0 | 0 |
 | `test_demonstration.py` | 2 | 0 | 0 |
 | `test_detecter.py` | 3 | 0 | 0 |
-| `test_detecteurs.py` | 6 | 0 | 0 |
+| `test_detecteurs.py` | 8 | 0 | 0 |
 | `test_figures.py` | 9 | 0 | 0 |
 | `test_fonctionnels.py` | 15 | 0 | 0 |
 | `test_import.py` | 8 | 0 | 0 |
 | `test_modele.py` | 4 | 0 | 0 |
-| `test_moteur.py` | 8 | 0 | 0 |
+| `test_moteur.py` | 11 | 0 | 0 |
 | `test_notifications.py` | 12 | 0 | 0 |
 | `test_pages.py` | 10 | 0 | 0 |

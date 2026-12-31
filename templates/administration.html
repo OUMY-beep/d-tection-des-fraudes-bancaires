@@ -45,7 +45,7 @@
   <tbody>
   {% for v in versions %}
   <tr><td>{{ v.id }}{% if v.id == bareme.id %} <span class="pastille NOUVELLE">actif</span>{% endif %}</td><td>{{ v.date[:16] }}</td><td>{{ v.auteur }}</td>
-    {% for r in suggestions %}<td class="nombre">{{ v.poids[r.regle]|pourcent(0) }}</td>{% endfor %}
+    {% for r in suggestions %}<td class="nombre">{{ v.poids[r.regle]|pourcent(0) if r.regle in v.poids else '—' }}</td>{% endfor %}
     <td class="nombre">{{ v.seuil_eleve }} / {{ v.seuil_moyen }}</td><td>{{ v.motif }}</td></tr>
   {% endfor %}
   </tbody>

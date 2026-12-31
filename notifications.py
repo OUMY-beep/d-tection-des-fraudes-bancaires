@@ -23,8 +23,10 @@ from importer_csv import BASE, ouvrir_base
 # Conditions de signalement : risque élevé (seuil du barème actif), et compte principal qui
 # paraît victime.
 # Le titulaire d'un compte mule, d'un circuit ou d'un fractionnement est peut-être l'auteur :
-# le prévenir l'alerterait de l'enquête.
-TYPES_NOTIFIES = ("compte_vide", "montant_inhabituel", "modele")
+# le prévenir l'alerterait de l'enquête. Une hausse soudaine d'activité ou des virements vers
+# des inconnus font plutôt penser à un compte détourné : son titulaire peut le confirmer.
+TYPES_NOTIFIES = ("compte_vide", "montant_inhabituel", "hausse_activite",
+                  "nouveaux_partenaires", "modele")
 OBJET = "Opération inhabituelle à vérifier sur votre compte"
 TENTATIVES_AUTO = 3   # ensuite, seul un administrateur relance
 LOT = 50              # emails au plus par envoi, pour ne pas bloquer la page
@@ -65,7 +67,8 @@ def mettre_en_attente(conn, alertes):
     """
     for id_ in alertes:
         ligne = conn.execute(
-            "SELECT type, compte FROM alertes WHERE id = ? AND score >= ? AND statut = 'NOUVELLE'",
+            "SELECT type, compte FROM alertes WHERE id = ? AND score >= ? "
+            "AND statut IN ('NOUVELLE', 'EN_COURS')",
             (id_, score_minimum(conn))).fetchone()
         if ligne and ligne[0] in TYPES_NOTIFIES:
             conn.execute("INSERT INTO notifications (alerte_id, adresse, message) VALUES (?, ?, ?) "
@@ -151,7 +154,7 @@ def envoyer(conn, smtp_reglages=None, ids=None):
     TENTATIVES_AUTO échecs.
     """
     a_faire = conn.execute(
-        f"""SELECT n.id, n.message, n.tentatives, a.compte, a.statut FROM notifications AS n
+        f"""SELECT n.id, n.message, n.tentatives, a.compte, a.decision FROM notifications AS n
             JOIN alertes AS a ON a.id = n.alerte_id WHERE {A_ENVOYER} ORDER BY n.id""").fetchall()
     a_faire = [n for n in a_faire
                if (n[2] < TENTATIVES_AUTO if ids is None else n[0] in ids)]
@@ -159,11 +162,11 @@ def envoyer(conn, smtp_reglages=None, ids=None):
     smtp = panne = None
     bilan = [0, 0]
     try:
-        for id_, message, _, compte, statut in a_faire[:LOT] if smtp_reglages else a_faire:
+        for id_, message, _, compte, decision in a_faire[:LOT] if smtp_reglages else a_faire:
             adresse = smtp_reglages["boite_de_test"] if smtp_reglages else adresse_fictive(compte)
             if not _reserver(conn, id_, canal, adresse):
                 continue
-            erreur = "alerte rejetée avant l'envoi" if statut == "REJETEE" else None
+            erreur = "alerte rejetée avant l'envoi" if decision == "REJETEE" else None
             if smtp_reglages and erreur is None and panne is None:
                 try:
                     if smtp is None:
@@ -191,7 +194,7 @@ def envoyer(conn, smtp_reglages=None, ids=None):
 def lister(conn, statut=None, alerte_id=None, limite=50, debut=0):
     """Notifications, les plus récentes d'abord."""
     curseur = conn.execute(
-        f"""SELECT n.*, a.compte, {A_ENVOYER} AND a.statut <> 'REJETEE' AS relancable
+        f"""SELECT n.*, a.compte, {A_ENVOYER} AND a.decision IS NOT 'REJETEE' AS relancable
             FROM notifications AS n JOIN alertes AS a ON a.id = n.alerte_id
             WHERE (:s IS NULL OR n.statut = :s) AND (:a IS NULL OR n.alerte_id = :a)
             ORDER BY n.id DESC LIMIT :limite OFFSET :debut""",

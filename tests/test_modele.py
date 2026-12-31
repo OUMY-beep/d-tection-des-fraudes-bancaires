@@ -52,8 +52,10 @@ class TestModeleSauvegarde(unittest.TestCase):
         self.assertEqual(list(X.columns), m["variables"])
         alerte = m["modele"].predict_proba(X)[:, 1] >= m["seuil"]
         attendu = metriques["modeles"][m["nom"]]["scenarios_injectes"]
+        # Seuls les scénarios qui existaient à l'entraînement ont une mesure enregistrée.
         for nom, groupe in pd.Series(alerte).groupby(fraudes["scenario"].to_numpy()):
-            self.assertEqual(int(groupe.sum()), attendu[nom]["detectees"], nom)
+            if nom in attendu:
+                self.assertEqual(int(groupe.sum()), attendu[nom]["detectees"], nom)
 
 
 if __name__ == "__main__":

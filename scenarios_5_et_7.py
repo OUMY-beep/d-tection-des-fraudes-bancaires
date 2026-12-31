@@ -41,8 +41,8 @@ def derouler(dossier):
         print("Scénario 5 : un circuit")
         with DEMO.open("rb") as f:
             r = analyste.envoyer("/transactions/import", fichier=(f, DEMO.name))
-        etape("l'analyste importe le fichier, 99 alertes sont créées",
-              "99 alertes créées" in texte(r), True)
+        etape("l'analyste importe le fichier, 119 alertes sont créées",
+              "119 alertes créées" in texte(r), True)
         page = texte(analyste.ouvrir("/alertes?type=circuit"))
         etape("la page Alertes trouve les 10 circuits", "10 alerte(s)" in page, True)
         alerte = re.search(r'href="(/alertes/\d+)"', page)[1]

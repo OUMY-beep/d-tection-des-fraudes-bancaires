@@ -29,7 +29,8 @@ from icones import icone
 from importer_csv import (BASE, REJETS, TYPES, DejaImporte, ImportRefuse, chemin_rejets,
                           importer, ouvrir_base)
 from journal import ACTIONS, lire_journal, noter
-from moteur import analyser, compter_alertes, expliquer, historique, lister_alertes, traiter
+from moteur import (analyser, commenter, compter_alertes, expliquer, historique,
+                    lister_alertes, traiter)
 from motifs import nombre
 from tableau_de_bord import (LIBELLES, alertes_voisines, compter_niveaux, lire_modeles,
                              lire_niveaux, niveau_de, resumer)
@@ -37,7 +38,12 @@ from transactions import (SaisieInvalide, alertes_de, lire_transaction, lister_t
                           soumettre)
 from utilisateurs import ActionRefusee
 
-STATUTS = {"NOUVELLE": "À traiter", "CONFIRMEE": "Fraude confirmée", "REJETEE": "Rejetée"}
+STATUTS = {"NOUVELLE": "Nouvelle", "EN_COURS": "En cours d'analyse",
+           "CONFIRMEE": "Fraude confirmée", "REJETEE": "Rejetée", "CLOTUREE": "Clôturée"}
+# Choix du filtre de la liste : A_TRAITER réunit les alertes sans décision.
+FILTRES_STATUT = {"A_TRAITER": "À traiter", **STATUTS}
+MESSAGES_STATUT = {"EN_COURS": "Alerte prise en charge", "CONFIRMEE": "Décision enregistrée",
+                   "REJETEE": "Décision enregistrée", "CLOTUREE": "Alerte clôturée"}
 PAR_PAGE = 50
 TAILLE_CSV = 20  # Mo, environ 200 000 lignes
 TYPES_TRIES = sorted(TYPES)
@@ -216,7 +222,7 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
         analyste = g.utilisateur.role == "ANALYSTE"
         return render_template(
             "tableau_de_bord.html", r=resumer(base()),
-            prioritaires=lister_alertes(base(), statut="NOUVELLE", limite=5) if analyste else [])
+            prioritaires=lister_alertes(base(), statut="A_TRAITER", limite=5) if analyste else [])
 
     @app.get("/notifications")
     def notifications():
@@ -342,8 +348,8 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
     @app.get("/alertes")
     @reserve("ANALYSTE")
     def alertes():
-        statut = request.args.get("statut", "NOUVELLE")
-        statut = statut if statut in STATUTS else None
+        statut = request.args.get("statut", "A_TRAITER")
+        statut = statut if statut in FILTRES_STATUT else None
         compte = request.args.get("compte", "").strip().upper()
         type_ = request.args.get("type")
         type_ = type_ if type_ in LIBELLES else None
@@ -352,7 +358,7 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
         page = lire_page()
         criteres = {"type_": type_, "compte": compte or None, "statut": statut, "niveau": niveau}
         total = compter_alertes(base(), **criteres)
-        return render_template("alertes.html", statuts=STATUTS, statut=statut, compte=compte,
+        return render_template("alertes.html", statuts=FILTRES_STATUT, statut=statut, compte=compte,
                                types=LIBELLES, type_=type_, total=total, page=page,
                                tous_niveaux=niveaux(), niveau=niveau,
                                alertes=lister_alertes(base(), **criteres, limite=PAR_PAGE,
@@ -383,6 +389,12 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
                    ORDER BY COALESCE(p.fraude_predite, 0) DESC, t.montant DESC, t.id LIMIT 1""",
                 (id_,)).fetchone()
             choisie = choisie and choisie[0]
+        evenements = historique(base(), id_)
+
+        def dernier(*types):
+            """Dernier événement de ces types : qui, quand, avec quel commentaire."""
+            return next((e for e in reversed(evenements) if e[1] in types), None)
+
         return render_template("alerte.html", a=ligne, transactions=transactions,
                                t=lire_transaction(base(), choisie), niveau=niveau_de(ligne[4], niveaux()),
                                signaux=expliquer(base(), id_, ligne[1]),
@@ -391,18 +403,31 @@ def creer_app(chemin_base=BASE, dossier_rejets=REJETS, client=None,
                                graphe=sous_graphe(base(), id_),
                                notification=courrier.lister(base(), alerte_id=id_),
                                etats=courrier.ETATS, canaux=courrier.CANAUX,
-                               historique=historique(base(), id_))
+                               historique=evenements, decision=dernier("CONFIRMEE", "REJETEE"),
+                               prise=dernier("EN_COURS"), cloture=dernier("CLOTUREE"))
 
     @app.post("/alertes/<int:id_>/decision")
     @reserve("ANALYSTE")
     def decider(id_):
+        """Change le statut : prise en charge, décision ou clôture."""
+        statut = request.form.get("statut") or request.form.get("decision")
         try:
-            traiter(base(), id_, g.utilisateur.id, request.form.get("decision"),
+            traiter(base(), id_, g.utilisateur.id, statut,
                     request.form.get("commentaire", "").strip() or None)
-            flash("Décision enregistrée")
+            flash(MESSAGES_STATUT[statut])
         except ActionRefusee as e:
             flash(f"Refusé : {e}", "erreur")
         return redirect(url_for("alerte", id_=id_))
+
+    @app.post("/alertes/<int:id_>/commentaire")
+    @reserve("ANALYSTE")
+    def commenter_alerte(id_):
+        try:
+            commenter(base(), id_, g.utilisateur.id, request.form.get("commentaire"))
+            flash("Commentaire ajouté")
+        except ActionRefusee as e:
+            flash(f"Refusé : {e}", "erreur")
+        return redirect(url_for("alerte", id_=id_) + "#historique")
 
     def discussion():
         """Échanges (question, réponse) de la session en cours."""

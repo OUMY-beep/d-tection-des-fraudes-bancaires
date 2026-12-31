@@ -9,7 +9,7 @@ control "Service\nalertes" as S
 database "Base de données" as B
 
 A -> I : ouvrir la liste des alertes
-I -> S : listerAlertes(NOUVELLE)
+I -> S : listerAlertes(A_TRAITER)
 activate S
 S -> B : lire les alertes, prédictions\net transactions associées
 B --> S : alertes
@@ -17,11 +17,17 @@ S --> I : liste des alertes
 deactivate S
 I --> A : afficher les alertes
 
+opt l'analyste prend l'alerte en charge
+  A -> I : prendre en charge
+  I -> S : traiter(alerte, EN_COURS)
+  S -> B : passer à EN_COURS si NOUVELLE,\najouter à l'historique
+end
+
 opt l'analyste traite une alerte
   A -> I : choisir CONFIRMEE ou REJETEE,\najouter un commentaire
   I -> S : traiter(alerte, statut, commentaire)
   activate S
-  S -> B : mettre à jour si le statut est NOUVELLE\n(statut, traitee_par, date_traitement, commentaire)
+  S -> B : mettre à jour si NOUVELLE ou EN_COURS\n(statut, decision, traitee_par, date_traitement, commentaire)
   B --> S : nombre de lignes modifiées
   alt 1 ligne modifiée
     S -> B : ajouter la décision à l'historique
@@ -32,5 +38,11 @@ opt l'analyste traite une alerte
     I --> A : actualiser la liste
   end
   deactivate S
+end
+
+opt l'analyste clôture le dossier
+  A -> I : clôturer
+  I -> S : traiter(alerte, CLOTUREE)
+  S -> B : passer à CLOTUREE si CONFIRMEE ou REJETEE,\najouter à l'historique
 end
 @enduml

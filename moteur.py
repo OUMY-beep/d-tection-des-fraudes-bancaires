@@ -2,11 +2,15 @@
 
 Usage :
     python moteur.py analyser
-    python moteur.py alertes [--compte C123] [--statut NOUVELLE]
+    python moteur.py alertes [--compte C123] [--statut A_TRAITER]
     python moteur.py historique 12
-    python moteur.py traiter 12 CONFIRMEE --email analyste@exemple.ma [--commentaire "..."]
+    python moteur.py traiter 12 EN_COURS --email analyste@exemple.ma [--commentaire "..."]
+    python moteur.py commenter 12 "Client appelé" --email analyste@exemple.ma
 
-La commande traiter demande le mot de passe de l'analyste.
+Les commandes traiter et commenter demandent le mot de passe de l'analyste.
+
+Statuts (cahier des charges, §8.5) : NOUVELLE, puis EN_COURS (prise en charge, facultative),
+puis CONFIRMEE ou REJETEE (décision définitive d'un analyste), puis CLOTUREE.
 
 Le score (0 à 100) sert à classer les alertes par priorité : ce n'est pas une
 probabilité de fraude. Chaque alerte garde à part la probabilité brute du modèle, le modèle
@@ -37,7 +41,13 @@ MODELE = RACINE / "modeles" / "modele_fraude.joblib"
 METRIQUES = RACINE / "modeles" / "metriques.json"
 
 # Poids initiaux des règles ; ceux en vigueur sont dans le barème actif de la base.
-POIDS = bareme.POIDS_INITIAUX
+POIDS = bareme.POIDS_DEFAUT
+
+# Changements de statut permis : nouveau statut -> statuts de départ.
+TRANSITIONS = {"EN_COURS": ("NOUVELLE",), "CONFIRMEE": ("NOUVELLE", "EN_COURS"),
+               "REJETEE": ("NOUVELLE", "EN_COURS"), "CLOTUREE": ("CONFIRMEE", "REJETEE")}
+OUVERTS = ("NOUVELLE", "EN_COURS")  # sans décision : l'alerte reste à traiter
+COMMENTAIRE_MAX = 1000
 
 
 @dataclass
@@ -145,7 +155,7 @@ def signaler(conn, bilan, type_, compte, step, transactions, explication, calcul
         "SELECT transaction_id FROM alerte_transactions WHERE alerte_id = ?", (a,))}
     if transactions <= connues:
         return
-    ouverte = next((a for a, statut in existantes if statut == "NOUVELLE"), None)
+    ouverte = next((a for a, statut in existantes if statut in OUVERTS), None)
     if ouverte:
         conn.execute(
             """UPDATE alertes SET step = ?, score = ?, explication = ?, probabilite = ?,
@@ -171,7 +181,10 @@ def signaler(conn, bilan, type_, compte, step, transactions, explication, calcul
 def analyser(conn, chemin_modele=MODELE):
     """Prédictions, règles puis alertes, en une seule transaction SQL.
 
-    Peut être relancé sans risque : seuls les nouveaux cas créent des alertes.
+    Peut être relancé sans risque : seuls les nouveaux cas créent des alertes. L'analyse est
+    incrémentale : les règles lisent tout l'historique, dont elles ont besoin, mais seules les
+    détections qui contiennent une transaction arrivée depuis la dernière analyse sont
+    examinées. Sans nouvelle transaction, les règles ne sont pas relancées.
     """
     m = joblib.load(chemin_modele)
     bilan = Bilan()
@@ -188,7 +201,13 @@ def analyser(conn, chemin_modele=MODELE):
                           None if proba is None else modele_id, b.id)
 
         bilan.predictions = predire(conn, m, modele_id)
-        regles = appliquer_regles(lire_operations(conn))
+        deja_vues = conn.execute(
+            "SELECT derniere_transaction FROM etat_analyse WHERE id = 1").fetchone()[0]
+        derniere = conn.execute("SELECT COALESCE(MAX(id), 0) FROM transactions").fetchone()[0]
+        regles = {}
+        if derniere > deja_vues:
+            regles = {type_: [d for d in detections if max(d.transactions) > deja_vues]
+                      for type_, detections in appliquer_regles(lire_operations(conn)).items()}
         probas = lire_probabilites(conn, modele_id,
                                    {t for ds in regles.values() for d in ds for t in d.transactions})
         for type_, detections in regles.items():
@@ -212,6 +231,8 @@ def analyser(conn, chemin_modele=MODELE):
             for t, motif in zip(seules.itertuples(), motifs):
                 signaler(conn, bilan, "modele", t.compte_orig, int(t.step), [int(t.id)],
                          f"modèle : {motif}", calculer("modele", t.probabilite))
+        conn.execute("UPDATE etat_analyse SET derniere_transaction = ? WHERE id = 1",
+                     (derniere,))
         mettre_en_attente(conn, [*bilan.creees, *bilan.mises_a_jour])
     # Statistiques des index pour le planificateur, recalculées seulement si utile.
     conn.execute("PRAGMA optimize")
@@ -230,27 +251,68 @@ def lire_probabilites(conn, modele_id, ids, lot=900):
     return probas
 
 
-def traiter(conn, alerte_id, utilisateur_id, decision, commentaire=None):
-    """Confirme ou rejette une alerte nouvelle. Une décision est définitive."""
-    if decision not in ("CONFIRMEE", "REJETEE"):
-        raise ActionRefusee("la décision doit être CONFIRMEE ou REJETEE")
+def _verifier_analyste(conn, utilisateur_id):
     if not conn.execute("SELECT 1 FROM utilisateurs WHERE id = ? AND actif = 1 "
                         "AND role = 'ANALYSTE'", (utilisateur_id,)).fetchone():
         raise ActionRefusee("seul un analyste actif peut traiter une alerte")
+
+
+def _journaliser_action(conn, alerte_id, evenement, utilisateur_id, commentaire):
+    """Ajoute l'événement à l'historique de l'alerte, avec son score du moment."""
+    score, probabilite, bareme_id = conn.execute(
+        "SELECT score, probabilite, bareme_id FROM alertes WHERE id = ?",
+        (alerte_id,)).fetchone()
+    journaliser(conn, alerte_id, evenement, score, utilisateur_id, commentaire, probabilite,
+                bareme_id)
+
+
+def traiter(conn, alerte_id, utilisateur_id, statut, commentaire=None):
+    """Change le statut d'une alerte, selon TRANSITIONS.
+
+    EN_COURS : un analyste prend l'alerte en charge ; le moteur peut encore la compléter.
+    CONFIRMEE ou REJETEE : la décision, définitive, avec son auteur et sa date.
+    CLOTUREE : le dossier est fermé ; la décision reste lisible dans la colonne decision.
+    """
+    if statut not in TRANSITIONS:
+        raise ActionRefusee("statut demandé inconnu : EN_COURS, CONFIRMEE, REJETEE ou CLOTUREE")
+    if commentaire and len(commentaire) > COMMENTAIRE_MAX:
+        raise ActionRefusee(f"commentaire trop long : {COMMENTAIRE_MAX} caractères au plus")
+    _verifier_analyste(conn, utilisateur_id)
+    departs = TRANSITIONS[statut]
     with conn:
+        if statut in ("CONFIRMEE", "REJETEE"):
+            requete = """UPDATE alertes SET statut = :statut, decision = :statut,
+                                            traitee_par = :u, commentaire = :c,
+                                            date_traitement = CURRENT_TIMESTAMP"""
+        else:
+            requete = "UPDATE alertes SET statut = :statut"
+        # departs vient de TRANSITIONS, jamais de l'utilisateur.
         modifiees = conn.execute(
-            """UPDATE alertes SET statut = ?, traitee_par = ?, commentaire = ?,
-                                  date_traitement = CURRENT_TIMESTAMP
-               WHERE id = ? AND statut = 'NOUVELLE'""",
-            (decision, utilisateur_id, commentaire, alerte_id)).rowcount
+            f"{requete} WHERE id = :id AND statut IN ({','.join(repr(d) for d in departs)})",
+            {"statut": statut, "u": utilisateur_id, "c": commentaire, "id": alerte_id}).rowcount
         if not modifiees:
-            raise ActionRefusee("alerte introuvable ou déjà traitée")
-        score, probabilite, bareme_id = conn.execute(
-            "SELECT score, probabilite, bareme_id FROM alertes WHERE id = ?",
-            (alerte_id,)).fetchone()
-        journaliser(conn, alerte_id, decision, score, utilisateur_id, commentaire,
-                    probabilite, bareme_id)
-        noter(conn, "DECISION_ALERTE", utilisateur_id, details=f"alerte {alerte_id} : {decision}")
+            actuel = conn.execute("SELECT statut FROM alertes WHERE id = ?",
+                                  (alerte_id,)).fetchone()
+            if actuel is None:
+                raise ActionRefusee("alerte introuvable")
+            raise ActionRefusee(f"impossible de passer de {actuel[0]} à {statut}")
+        _journaliser_action(conn, alerte_id, statut, utilisateur_id, commentaire)
+        noter(conn, "DECISION_ALERTE", utilisateur_id, details=f"alerte {alerte_id} : {statut}")
+
+
+def commenter(conn, alerte_id, utilisateur_id, commentaire):
+    """Ajoute une observation à l'historique, sans changer le statut."""
+    commentaire = (commentaire or "").strip()
+    if not commentaire:
+        raise ActionRefusee("le commentaire est vide")
+    if len(commentaire) > COMMENTAIRE_MAX:
+        raise ActionRefusee(f"commentaire trop long : {COMMENTAIRE_MAX} caractères au plus")
+    _verifier_analyste(conn, utilisateur_id)
+    with conn:
+        if not conn.execute("SELECT 1 FROM alertes WHERE id = ?", (alerte_id,)).fetchone():
+            raise ActionRefusee("alerte introuvable")
+        _journaliser_action(conn, alerte_id, "COMMENTAIRE", utilisateur_id, commentaire)
+        noter(conn, "COMMENTAIRE_ALERTE", utilisateur_id, details=f"alerte {alerte_id}")
 
 
 @lru_cache(maxsize=1)
@@ -295,7 +357,9 @@ def expliquer(conn, alerte_id, type_, chemin_modele=MODELE):
 
 
 _FILTRE_ALERTES = """FROM alertes AS a
-           WHERE (:type IS NULL OR type = :type) AND (:statut IS NULL OR statut = :statut)
+           WHERE (:type IS NULL OR type = :type)
+             AND (:statut IS NULL OR statut = :statut
+                  OR (:statut = 'A_TRAITER' AND statut IN ('NOUVELLE', 'EN_COURS')))
              AND (:minimum IS NULL OR score >= :minimum) AND (:maximum IS NULL OR score < :maximum)
              AND (:compte IS NULL OR compte = :compte OR EXISTS (
                  SELECT 1 FROM alerte_transactions AS l
@@ -319,6 +383,8 @@ def _criteres(conn, type_, compte, statut, niveau):
 
 def lister_alertes(conn, type_=None, compte=None, statut=None, niveau=None, limite=None, debut=0):
     """Alertes par priorité. Avec compte : toutes celles où il apparaît.
+
+    statut : un statut, ou A_TRAITER pour les alertes sans décision (NOUVELLE et EN_COURS).
 
     Filtre et découpage en pages sont faits par SQLite : rien d'autre n'est chargé."""
     return conn.execute(
@@ -362,14 +428,18 @@ def main():
     actions.add_parser("analyser")
     a = actions.add_parser("alertes")
     a.add_argument("--compte")
-    a.add_argument("--statut", choices=["NOUVELLE", "CONFIRMEE", "REJETEE"])
+    a.add_argument("--statut", choices=["A_TRAITER", *OUVERTS, *TRANSITIONS])
     a = actions.add_parser("historique")
     a.add_argument("alerte", type=int)
     a = actions.add_parser("traiter")
     a.add_argument("alerte", type=int)
-    a.add_argument("decision", choices=["CONFIRMEE", "REJETEE"])
+    a.add_argument("statut", choices=list(TRANSITIONS))
     a.add_argument("--email", required=True)
     a.add_argument("--commentaire")
+    a = actions.add_parser("commenter")
+    a.add_argument("alerte", type=int)
+    a.add_argument("commentaire")
+    a.add_argument("--email", required=True)
     args = p.parse_args()
 
     conn = ouvrir_base(args.base)
@@ -386,8 +456,12 @@ def main():
             u = se_connecter(conn, args.email, getpass.getpass("Mot de passe : "))
             if u is None:
                 raise ActionRefusee("email ou mot de passe incorrect")
-            traiter(conn, args.alerte, u.id, args.decision, args.commentaire)
-            print("Décision enregistrée")
+            if args.action == "traiter":
+                traiter(conn, args.alerte, u.id, args.statut, args.commentaire)
+                print(f"Alerte {args.alerte} : {args.statut}")
+            else:
+                commenter(conn, args.alerte, u.id, args.commentaire)
+                print("Commentaire ajouté")
     except ActionRefusee as e:
         sys.exit(f"Refusé : {e}")
     finally:

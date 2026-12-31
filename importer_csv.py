@@ -18,11 +18,12 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent
 SCHEMA = RACINE / "sql" / "schema.sql"
 MIGRATIONS = {2: RACINE / "sql" / "migration_v3.sql", 3: RACINE / "sql" / "migration_v4.sql",
-              4: RACINE / "sql" / "migration_v5.sql", 5: RACINE / "sql" / "migration_v6.sql"}
+              4: RACINE / "sql" / "migration_v5.sql", 5: RACINE / "sql" / "migration_v6.sql",
+              6: RACINE / "sql" / "migration_v7.sql"}
 BASE = RACINE / "fraude.db"
 REJETS = RACINE / "rejets"
 TAILLE_LOT = 10_000
-VERSION_SCHEMA = 6  # identique à PRAGMA user_version dans la dernière migration
+VERSION_SCHEMA = 7  # identique à PRAGMA user_version dans la dernière migration
 
 TYPES = {"CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"}
 SOLDES = ["oldbalanceOrg", "newbalanceOrig", "oldbalanceDest", "newbalanceDest"]

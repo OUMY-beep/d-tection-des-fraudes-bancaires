@@ -18,7 +18,7 @@ fork
   :Calculer la probabilité
   avec le modèle;
 fork again
-  :Appliquer les 5 règles
+  :Appliquer les 7 règles
   temporelles et de graphe;
 end fork
 if (Cas suspect ?) then (non)

@@ -121,6 +121,13 @@ def regles_detection(conn):
                                   f"moins {d.INHABITUEL_HISTORIQUE} opérations",
             "circuit": f"l'argent revient au départ en {d.CIRCUIT_DUREE} h après {mini} à {maxi} "
                        "virements",
+            "hausse_activite": f"au moins {d.HAUSSE_NOMBRE} opérations en {d.HAUSSE_DUREE} h, "
+                               f"soit {d.HAUSSE_FACTEUR} fois le rythme habituel des "
+                               f"{d.HAUSSE_REFERENCE // 24} jours précédents",
+            "nouveaux_partenaires": f"au moins {d.PARTENAIRES_NOMBRE} virements vers des "
+                                    f"bénéficiaires jamais payés en {d.PARTENAIRES_DUREE} h, "
+                                    f"total d'au moins {d.PARTENAIRES_MINIMUM}, après au moins "
+                                    f"{d.PARTENAIRES_HISTORIQUE} opérations",
             "modele": "signalé par le modèle d'apprentissage seul, sans règle"},
         "bareme_actif": b.id, "poids": b.poids, "score": "100 x (1 - (1 - règle) x (1 - modèle))",
         "risque_score_minimum": {nom: minimum for _, nom, minimum in b.niveaux}}
@@ -137,8 +144,10 @@ OUTILS = {o[0].__name__: o for o in (
     _outil(vue_ensemble, "Chiffres généraux : transactions et alertes par statut, type et risque."),
     _outil(chercher_alertes, "Liste des alertes, de la plus à la moins prioritaire.",
            type={"type": "string", "enum": [*bareme.REGLES, "modele"]},
-           statut={"type": "string", "enum": ["NOUVELLE", "CONFIRMEE", "REJETEE"],
-                   "description": "NOUVELLE = à traiter"},
+           statut={"type": "string",
+                   "enum": ["A_TRAITER", "NOUVELLE", "EN_COURS", "CONFIRMEE", "REJETEE",
+                            "CLOTUREE"],
+                   "description": "A_TRAITER = sans décision (NOUVELLE ou EN_COURS)"},
            risque={"type": "string", "enum": [c for c, _ in bareme.NOMS_NIVEAUX]},
            compte={"type": "string", "description": "numéro de compte, ex. C9000000096"},
            limite={"type": "integer", "minimum": 1, "maximum": 20}),

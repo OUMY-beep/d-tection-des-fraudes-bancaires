@@ -108,6 +108,7 @@ main > .defile { padding: .35rem .8rem; }
 .pastille.sain, .pastille.REJETEE { background: #dcf3e4; color: #116330; }
 .pastille.NOUVELLE { background: var(--pale); color: var(--bleu2); }
 .pastille.CONFIRMEE { background: #fde3e3; color: var(--rouge2); }
+.pastille.CLOTUREE { background: #eceef2; color: #4a5263; }
 .jauge { display: block; width: 100%; max-width: 15rem; margin: 0 auto; }
 .jauge path { fill: none; stroke-width: 17; stroke-linecap: round; }
 .jauge .fond { stroke: #e9edf4; }
@@ -259,3 +260,6 @@ main > form.ligne { margin-bottom: 1rem; }
 /* Barème */
 input.court { width: 5.5rem; text-align: right; }
 .colonne.motif { max-width: none; margin-top: 1rem; }
+.observation { margin-top: 1rem; }
+.observation label { display: flex; flex: 1; align-items: center; gap: .6rem; }
+.observation input { flex: 1; min-width: 14rem; }

@@ -138,7 +138,7 @@ def test_lignes_invalides(vide, constater):
 def test_score_affiche(demo, constater):
     total = demo.valeur("SELECT COUNT(*) FROM alertes")
     types = demo.valeur("SELECT COUNT(DISTINCT type) FROM alertes")
-    assert types == 6  # les cinq règles et le modèle
+    assert types == 8  # les sept règles et le modèle
     premiere = re.search(r'href="(/alertes/\d+)"', demo.lire("/alertes"))[1]
     page = demo.lire(premiere)
     score = int(re.search(r'aria-label="Score (\d+) sur 100"', page)[1])
@@ -217,20 +217,32 @@ def test_periode_vide_ou_inversee(demo, constater):
 
 # --- 5. Alerte
 
-@fonctionnel("TF-09", 5, "Créer une alerte, la confirmer avec une note, puis tenter de la rejeter",
-             "Le statut change une fois ; création et décision restent dans l'historique")
+@fonctionnel("TF-09", 5, "Créer une alerte, la prendre en charge, la commenter, la confirmer "
+             "avec une note, tenter de la rejeter, puis la clôturer",
+             "Nouvelle, En cours, Confirmée puis Clôturée ; le rejet est refusé ; chaque action "
+             "reste dans l'historique avec son auteur")
 def test_cycle_de_l_alerte(vide, constater):
     vide.virer("C7001", "C7002")
-    assert vide.valeur("SELECT statut FROM alertes") == "NOUVELLE"
+    statut = lambda: vide.valeur("SELECT statut FROM alertes")
+    assert statut() == "NOUVELLE"
+    vide.analyste.envoyer("/alertes/1/decision", statut="EN_COURS")
+    assert statut() == "EN_COURS"
+    assert "En cours d'analyse" in vide.lire("/alertes")  # toujours dans la liste à traiter
+    vide.analyste.envoyer("/alertes/1/commentaire", commentaire="Relevé demandé")
     vide.analyste.envoyer("/alertes/1/decision", decision="CONFIRMEE", commentaire="Client appelé")
     vide.analyste.envoyer("/alertes/1/decision", decision="REJETEE")
-    assert vide.valeur("SELECT statut FROM alertes") == "CONFIRMEE"
+    assert statut() == "CONFIRMEE"
+    vide.analyste.envoyer("/alertes/1/decision", statut="CLOTUREE", commentaire="Dossier transmis")
+    assert (statut(), vide.valeur("SELECT decision FROM alertes")) == ("CLOTUREE", "CONFIRMEE")
     evenements = vide.conn.execute(
         """SELECT h.evenement, u.nom FROM historique_alertes AS h
            LEFT JOIN utilisateurs AS u ON u.id = h.utilisateur_id ORDER BY h.id""").fetchall()
-    assert evenements == [("CREATION", None), ("CONFIRMEE", "Ana")]
-    assert "Client appelé" in vide.lire("/alertes/1")
-    constater("Nouvelle, puis Confirmée ; second changement refusé ; 2 événements dans l'historique")
+    assert evenements == [("CREATION", None), ("EN_COURS", "Ana"), ("COMMENTAIRE", "Ana"),
+                          ("CONFIRMEE", "Ana"), ("CLOTUREE", "Ana")]
+    page = vide.lire("/alertes/1")
+    assert all(t in page for t in ("Client appelé", "Relevé demandé", "Dossier transmis"))
+    constater("Nouvelle, En cours, Confirmée puis Clôturée ; rejet refusé ; "
+              f"{len(evenements)} événements dans l'historique, auteur compris")
 
 
 # --- 6. Accès

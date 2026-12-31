@@ -40,20 +40,38 @@
   {% endif %}
 </section>
 <section class="carte c3">
-  <h2>{{ icone('valide') }}Décision</h2>
+  <h2>{{ icone('valide') }}Traitement</h2>
+  <p><span class="pastille etat {{ a[5] }}">{{ a[5]|statut }}</span></p>
+  {% if prise %}<p class="note">Prise en charge par {{ prise[3] }}, le {{ prise[0] }} UTC</p>{% endif %}
+  {% if a[5] in ('NOUVELLE', 'EN_COURS') %}
   {% if a[5] == 'NOUVELLE' %}
+  <form method="post" action="{{ url_for('decider', id_=a[0]) }}">
+    <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+    <button name="statut" value="EN_COURS" class="discret large">{{ icone('horloge') }}Prendre en charge</button>
+  </form>
+  {% endif %}
   <form method="post" action="{{ url_for('decider', id_=a[0]) }}" class="actions">
     <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
     <label>Note d'investigation <textarea name="commentaire" rows="4" maxlength="1000" placeholder="Pourquoi cette décision ?"></textarea></label>
-    <button name="decision" value="CONFIRMEE" class="danger">{{ icone('alerte') }}Confirmer la fraude</button>
-    <button name="decision" value="REJETEE" class="sain">{{ icone('valide') }}Rejeter l'alerte</button>
+    <button name="statut" value="CONFIRMEE" class="danger">{{ icone('alerte') }}Confirmer la fraude</button>
+    <button name="statut" value="REJETEE" class="sain">{{ icone('valide') }}Rejeter l'alerte</button>
     <p class="note">La décision est définitive.</p>
   </form>
   <a class="bouton discret large" href="{{ url_for('assistant', question="Explique-moi l'alerte %d et dis-moi quoi vérifier."|format(a[0])) }}">{{ icone('bulle') }}Demander à l'assistant</a>
   {% else %}
-  <p><span class="pastille etat {{ a[5] }}">{{ a[5]|statut }}</span></p>
-  <p>{{ historique[-1][3] }}, le {{ historique[-1][0] }} UTC</p>
-  {% if historique[-1][4] %}<blockquote>{{ historique[-1][4] }}</blockquote>{% endif %}
+  {% if decision %}
+  <p>{{ decision[1]|statut }} par {{ decision[3] }}, le {{ decision[0] }} UTC</p>
+  {% if decision[4] %}<blockquote>{{ decision[4] }}</blockquote>{% endif %}
+  {% endif %}
+  {% if cloture %}
+  <p class="note">Clôturée par {{ cloture[3] }}, le {{ cloture[0] }} UTC{% if cloture[4] %} : {{ cloture[4] }}{% endif %}</p>
+  {% else %}
+  <form method="post" action="{{ url_for('decider', id_=a[0]) }}" class="actions">
+    <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+    <label>Note de clôture <textarea name="commentaire" rows="2" maxlength="1000" placeholder="Facultative"></textarea></label>
+    <button name="statut" value="CLOTUREE" class="discret">{{ icone('journal') }}Clôturer l'alerte</button>
+  </form>
+  {% endif %}
   {% endif %}
 </section>
 {% if t %}
@@ -123,12 +141,17 @@
   <details><summary>Voir le message</summary><blockquote class="message-client">{{ n.message }}</blockquote></details>
 </section>
 {% endfor %}
-<section class="carte c12">
+<section class="carte c12" id="historique">
   <h2>{{ icone('journal') }}Historique de l'alerte</h2>
   <div class="defile"><table>
     <thead><tr><th>Date (UTC)</th><th>Événement</th><th class="nombre">Score</th><th class="nombre">Probabilité du modèle</th><th>Barème</th><th>Auteur</th><th>Commentaire</th></tr></thead>
     <tbody>{% for date, evenement, score, auteur, commentaire, proba, bareme_id in historique %}<tr><td>{{ date }}</td><td>{{ evenement }}</td><td class="nombre">{{ score }}</td><td class="nombre">{{ proba|pourcent if proba is not none else '' }}</td><td>{% if bareme_id %}n° {{ bareme_id }}{% endif %}</td><td>{{ auteur }}</td><td>{{ commentaire if commentaire is not none }}</td></tr>{% endfor %}</tbody>
   </table></div>
+  <form method="post" action="{{ url_for('commenter_alerte', id_=a[0]) }}" class="ligne observation">
+    <input type="hidden" name="csrf" value="{{ jeton_csrf() }}">
+    <label>Ajouter une observation <input name="commentaire" maxlength="1000" required placeholder="Ce que vous avez vérifié, sans changer le statut"></label>
+    <button>{{ icone('bulle') }}Ajouter</button>
+  </form>
 </section>
 </div>
 {% endblock %}

@@ -4,9 +4,9 @@
 {% set analyste = g.utilisateur.role == 'ANALYSTE' %}
 <dl class="chiffres">
   <div><dt>Transactions</dt><dd>{{ r.transactions|nombre }}</dd></div>
-  <div><dt>Alertes à traiter</dt><dd>{{ r.statuts.get('NOUVELLE', 0)|nombre }}</dd></div>
-  <div><dt>Fraudes confirmées</dt><dd>{{ r.statuts.get('CONFIRMEE', 0)|nombre }}</dd></div>
-  <div><dt>Alertes rejetées</dt><dd>{{ r.statuts.get('REJETEE', 0)|nombre }}</dd></div>
+  <div><dt>Alertes à traiter</dt><dd>{{ r.a_traiter|nombre }}</dd></div>
+  <div><dt>Fraudes confirmées</dt><dd>{{ r.decisions.get('CONFIRMEE', 0)|nombre }}</dd></div>
+  <div><dt>Alertes rejetées</dt><dd>{{ r.decisions.get('REJETEE', 0)|nombre }}</dd></div>
 </dl>
 {% if not r.types %}
 <p>Aucune alerte pour l'instant.{% if analyste %} <a href="{{ url_for('importer_fichier') }}">Importer un fichier CSV</a>{% endif %}</p>

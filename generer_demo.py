@@ -108,10 +108,31 @@ class Injecteur:
                            "circuit", ident)
             montant = round(montant * self.rng.uniform(0.90, 0.98), 2)
 
+    def hausse_activite(self, step, ident):
+        """Un paiement par jour (normal), puis une rafale de petits retraits en quelques heures."""
+        client = self.compte(self.montant(100_000, 300_000))
+        for jours in range(6, 0, -1):
+            self.operation(step - 24 * jours, "PAYMENT", self.montant(100, 2_000), client,
+                           self.compte(prefixe="M"), "historique_normal", ident, fraude=0)
+        for i in range(self.rng.integers(6, 10)):
+            self.operation(step + i // 2, "CASH_OUT", self.montant(1_000, 5_000), client,
+                           self.compte(), "hausse_activite", ident)
+
+    def nouveaux_partenaires(self, step, ident):
+        """Virements réguliers vers deux proches (normaux), puis vers 3 ou 4 inconnus."""
+        client = self.compte(self.montant(100_000, 300_000))
+        proches = [self.compte(), self.compte()]
+        for jours in range(6, 0, -1):
+            self.operation(step - 24 * jours, "TRANSFER", self.montant(500, 3_000), client,
+                           proches[jours % 2], "historique_normal", ident, fraude=0)
+        for i in range(self.rng.integers(3, 5)):
+            self.operation(step + 2 * i, "TRANSFER", self.montant(4_000, 9_000), client,
+                           self.compte(), "nouveaux_partenaires", ident)
+
     def generer(self):
         # Ajouter tout nouveau scénario à la fin : les précédents restent identiques.
         for nom in ["compte_vide", "fractionnement", "compte_mule", "montant_inhabituel",
-                    "circuit"]:
+                    "circuit", "hausse_activite", "nouveaux_partenaires"]:
             for i in range(1, N_PAR_SCENARIO + 1):
                 # 6 jours d'historique avant, quelques heures de marge après (max 743)
                 getattr(self, nom)(self.rng.integers(150, 738), f"{nom}_{i:02d}")

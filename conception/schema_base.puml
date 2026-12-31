@@ -74,6 +74,7 @@ entity alertes {
   probabilite : REAL
   modele_id : INTEGER <<FK>>
   bareme_id : INTEGER <<FK>>
+  decision : TEXT
 }
 entity alerte_transactions {
   * alerte_id : INTEGER <<PK, FK>>
@@ -132,6 +133,11 @@ entity notifications {
   * tentatives : INTEGER
   date_tentative : TEXT
   erreur : TEXT
+}
+entity etat_analyse {
+  * id : INTEGER <<PK>>
+  --
+  * derniere_transaction : INTEGER
 }
 comptes ||--o{ transactions : compte_orig
 comptes ||--o{ transactions : compte_dest

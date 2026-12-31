@@ -1,4 +1,4 @@
-"""Tests des 5 détecteurs : cas injectés, puis cas proches mais légitimes."""
+"""Tests des 7 détecteurs : cas injectés, puis cas proches mais légitimes."""
 import csv
 import sys
 import unittest
@@ -85,6 +85,39 @@ class TestCasLimites(unittest.TestCase):
         self.assertEqual(self.nombre("circuit", a, b, (3, "TRANSFER", 900, "C3", "C4")), 0)
         # simple remboursement
         self.assertEqual(self.nombre("circuit", a, (2, "TRANSFER", 1000, "C2", "C1")), 0)
+
+    def test_hausse_activite(self):
+        def habitude(n=7, compte="C1"):  # une opération par jour
+            return [(1 + 24 * i, "PAYMENT", 500, compte, "M9") for i in range(n)]
+
+        def rafale(n, ecart=1, debut=200):
+            return [(debut + i * ecart, "CASH_OUT", 2000, "C1", f"C{50 + i}") for i in range(n)]
+        self.assertEqual(self.nombre("hausse_activite", *habitude(), *rafale(5)), 1)
+        self.assertEqual(self.nombre("hausse_activite", *habitude(), *rafale(4)), 0)
+        # sans habitude connue : un nouveau compte n'a pas de rythme de référence
+        self.assertEqual(self.nombre("hausse_activite", *habitude(2), *rafale(8)), 0)
+        # cinq par jour d'habitude : six de plus ne sont pas une hausse inhabituelle
+        quotidien = [(1 + 24 * j + i, "PAYMENT", 500, "C1", "M9") for j in range(8) for i in range(5)]
+        self.assertEqual(self.nombre("hausse_activite", *quotidien, *rafale(6)), 0)
+        # étalées sur plusieurs jours
+        self.assertEqual(self.nombre("hausse_activite", *habitude(), *rafale(8, 12)), 0)
+        # la rafale entière forme une seule détection, sans les opérations habituelles
+        d = analyser(ops(*habitude(), *rafale(7)))["hausse_activite"]
+        self.assertEqual([len(x.transactions) for x in d], [7])
+
+    def test_nouveaux_partenaires(self):
+        habitude = [(1 + 24 * i, "TRANSFER", 1000, "C1", f"C{2 + i % 2}") for i in range(5)]
+
+        def inconnus(n, montant=5000, ecart=2):
+            return [(200 + i * ecart, "TRANSFER", montant, "C1", f"C{60 + i}") for i in range(n)]
+        self.assertEqual(self.nombre("nouveaux_partenaires", *habitude, *inconnus(3)), 1)
+        self.assertEqual(self.nombre("nouveaux_partenaires", *habitude, *inconnus(2)), 0)
+        self.assertEqual(self.nombre("nouveaux_partenaires", *habitude, *inconnus(3, 1000)), 0)
+        self.assertEqual(self.nombre("nouveaux_partenaires", *habitude, *inconnus(3, ecart=20)), 0)
+        self.assertEqual(self.nombre("nouveaux_partenaires", *habitude[:4], *inconnus(3)), 0)
+        # vers les bénéficiaires habituels : rien de nouveau
+        connus = [(200 + i, "TRANSFER", 5000, "C1", f"C{2 + i % 2}") for i in range(4)]
+        self.assertEqual(self.nombre("nouveaux_partenaires", *habitude, *connus), 0)
 
 
 if __name__ == "__main__":

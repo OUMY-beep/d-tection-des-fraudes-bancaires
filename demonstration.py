@@ -79,7 +79,7 @@ def repeter(dossier, client):
             r = analyste.envoyer("/transactions/import", fichier=(f, DEMO.name))
         etape("le fichier est importé et analysé", (
             r.status_code, valeur("SELECT COUNT(*) FROM transactions"),
-            valeur("SELECT COUNT(*) FROM alertes")), (200, 5245, 99))
+            valeur("SELECT COUNT(*) FROM alertes")), (200, 5477, 119))
         lire("/")
 
         partie("3. Graphe et évolution d'un compte")

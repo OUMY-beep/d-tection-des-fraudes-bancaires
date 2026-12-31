@@ -16,7 +16,7 @@ from pathlib import Path
 from app import creer_app
 from importer_csv import ouvrir_base
 from journal import lire_journal
-from notifications import lister
+from notifications import TYPES_NOTIFIES, lister
 from scenario1 import DEMO
 from scenario8 import ADMIN, ANALYSTE, Navigateur, etape
 from utilisateurs import creer_utilisateur
@@ -95,8 +95,9 @@ def derouler(dossier):
         with DEMO.open("rb") as f:
             analyste.envoyer("/transactions/import", fichier=(f, DEMO.name))
         envois = lister(conn, limite=1000)
-        attendues = conn.execute("SELECT COUNT(*) FROM alertes WHERE score >= 80 AND type IN "
-                                 "('compte_vide', 'montant_inhabituel', 'modele')").fetchone()[0]
+        attendues = conn.execute(
+            f"SELECT COUNT(*) FROM alertes WHERE score >= 80 AND type IN "
+            f"({','.join('?' * len(TYPES_NOTIFIES))})", TYPES_NOTIFIES).fetchone()[0]
         etape("une notification par alerte à risque élevé", len(envois), attendues)
         etape("toutes sont envoyées, en simulation",
               {(n["statut"], n["canal"]) for n in envois}, {("ENVOYEE", "SIMULATION")})

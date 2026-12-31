@@ -11,9 +11,12 @@ from dataclasses import dataclass
 
 from journal import noter
 
+# Barème n° 1, puis n° 2 qui ajoute deux règles (migrations v6 et v7).
 POIDS_INITIAUX = {"compte_vide": 0.80, "compte_mule": 0.80, "circuit": 0.70,
                   "fractionnement": 0.60, "montant_inhabituel": 0.50}
-REGLES = tuple(POIDS_INITIAUX)
+POIDS_NOUVELLES_REGLES = {"hausse_activite": 0.60, "nouveaux_partenaires": 0.50}
+POIDS_DEFAUT = {**POIDS_INITIAUX, **POIDS_NOUVELLES_REGLES}
+REGLES = tuple(POIDS_DEFAUT)
 SEUILS_INITIAUX = {"eleve": 80, "moyen": 60}
 NOMS_NIVEAUX = (("eleve", "Élevé"), ("moyen", "Moyen"), ("faible", "Faible"))
 LONGUEUR_MOTIF = 10
@@ -47,7 +50,8 @@ class Bareme:
         return tuple((code, nom, minimums[code]) for code, nom in NOMS_NIVEAUX)
 
 
-INITIAL = Bareme(1, POIDS_INITIAUX, SEUILS_INITIAUX["eleve"], SEUILS_INITIAUX["moyen"])
+# Valeurs par défaut, si la base n'a pas encore de barème.
+INITIAL = Bareme(2, POIDS_DEFAUT, SEUILS_INITIAUX["eleve"], SEUILS_INITIAUX["moyen"])
 
 _SELECTION = """SELECT b.id, b.poids, b.seuil_eleve, b.seuil_moyen, b.date_creation,
                        COALESCE(u.nom, 'valeurs initiales'), b.motif
@@ -139,13 +143,13 @@ def suggerer(conn, bareme=None):
     bareme = bareme or lire(conn)
     decisions = dict.fromkeys(REGLES, (0, 0))
     for type_, confirmees, total in conn.execute(
-            """SELECT type, SUM(statut = 'CONFIRMEE'), COUNT(*) FROM alertes
-               WHERE statut IN ('CONFIRMEE', 'REJETEE') GROUP BY type"""):
+            """SELECT type, SUM(decision = 'CONFIRMEE'), COUNT(*) FROM alertes
+               WHERE decision IS NOT NULL GROUP BY type"""):
         if type_ in decisions:
             decisions[type_] = (confirmees, total)
     resultat = []
     for regle, (confirmees, total) in decisions.items():
-        actuel = bareme.poids[regle]
+        actuel = bareme.poids.get(regle, POIDS_DEFAUT[regle])
         resultat.append({
             "regle": regle, "actuel": actuel, "confirmees": confirmees, "decisions": total,
             "taux": confirmees / total if total else None,

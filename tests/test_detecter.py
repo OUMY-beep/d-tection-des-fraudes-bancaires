@@ -37,7 +37,7 @@ class TestScriptUnique(unittest.TestCase):
     def test_du_csv_aux_alertes_motivees(self):
         r = self.lancer(DEMO)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("99 créées", r.stdout)
+        self.assertIn("119 créées", r.stdout)
         r = self.lancer(DEMO)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("déjà importé", r.stdout)
@@ -45,7 +45,7 @@ class TestScriptUnique(unittest.TestCase):
         conn = ouvrir_base(self.base)
         alertes = lister_alertes(conn)
         conn.close()
-        self.assertEqual(len(alertes), 99)
+        self.assertEqual(len(alertes), 119)
         for a in alertes:
             motif = a[6].removeprefix("modèle : ")
             self.assertGreater(len(motif), 10, a)

@@ -6,11 +6,13 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from importer_csv import enregistrer, importer, ouvrir_base
-from moteur import (ActionRefusee, analyser, calculer_score, compter_alertes, historique,
-                    lister_alertes, traiter)
+from moteur import (ActionRefusee, analyser, calculer_score, commenter, compter_alertes,
+                    historique, lister_alertes, traiter)
+from bareme import REGLES
 from scenario1 import DEMO
 from tableau_de_bord import NIVEAUX, niveau_de
 
@@ -73,13 +75,70 @@ class TestAlertes(Base):
         self.ajouter(*[virement(i) for i in range(1, 6)])
         analyser(self.conn)
         for args in [(1, 2, "CONFIRMEE"), (1, 3, "CONFIRMEE"), (1, None, "CONFIRMEE"),
-                     (1, 1, "NOUVELLE"), (99, 1, "CONFIRMEE")]:
+                     (1, 1, "NOUVELLE"), (99, 1, "CONFIRMEE"), (1, 1, "CLOTUREE")]:
             with self.assertRaises(ActionRefusee):
                 traiter(self.conn, *args)
         traiter(self.conn, 1, 1, "CONFIRMEE")
-        with self.assertRaises(ActionRefusee):
-            traiter(self.conn, 1, 1, "REJETEE")
+        for statut in ("REJETEE", "EN_COURS"):
+            with self.assertRaises(ActionRefusee):
+                traiter(self.conn, 1, 1, statut)
         self.assertEqual(self.evenements(1), ["CREATION", "CONFIRMEE"])
+
+    def test_cycle_complet(self):
+        # NOUVELLE > EN_COURS > CONFIRMEE > CLOTUREE (cahier des charges, §8.5)
+        self.ajouter(*[virement(i) for i in range(1, 6)])
+        analyser(self.conn)
+        statut = lambda: self.conn.execute(
+            "SELECT statut, decision, traitee_par FROM alertes WHERE id = 1").fetchone()
+        traiter(self.conn, 1, 1, "EN_COURS")
+        self.assertEqual(statut(), ("EN_COURS", None, None))
+        self.assertEqual(compter_alertes(self.conn, statut="A_TRAITER"), 1)
+        # Le moteur complète encore une alerte en cours d'analyse.
+        self.ajouter(virement(6))
+        self.assertEqual(len(analyser(self.conn).mises_a_jour), 1)
+        traiter(self.conn, 1, 1, "CONFIRMEE", "Client joint")
+        self.assertEqual(statut(), ("CONFIRMEE", "CONFIRMEE", 1))
+        self.assertEqual(compter_alertes(self.conn, statut="A_TRAITER"), 0)
+        traiter(self.conn, 1, 1, "CLOTUREE", "Dossier transmis")
+        self.assertEqual(statut(), ("CLOTUREE", "CONFIRMEE", 1))
+        with self.assertRaises(ActionRefusee):
+            traiter(self.conn, 1, 1, "CLOTUREE")
+        self.assertEqual(self.evenements(1),
+                         ["CREATION", "EN_COURS", "MISE_A_JOUR", "CONFIRMEE", "CLOTUREE"])
+        # La note de décision reste sur l'alerte ; celle de clôture est dans l'historique.
+        self.assertEqual(self.conn.execute(
+            "SELECT commentaire FROM alertes WHERE id = 1").fetchone(), ("Client joint",))
+        self.assertEqual(historique(self.conn, 1)[-1][4], "Dossier transmis")
+
+    def test_commentaire(self):
+        self.ajouter(*[virement(i) for i in range(1, 6)])
+        analyser(self.conn)
+        commenter(self.conn, 1, 1, "  Relevé demandé à l'agence  ")
+        for args in [(1, 1, ""), (1, 1, "   "), (1, 2, "admin"), (99, 1, "x"),
+                     (1, 1, "x" * 1001)]:
+            with self.assertRaises(ActionRefusee):
+                commenter(self.conn, *args)
+        self.assertEqual(self.conn.execute("SELECT statut FROM alertes").fetchone(), ("NOUVELLE",))
+        dernier = historique(self.conn, 1)[-1]
+        self.assertEqual((dernier[1], dernier[3], dernier[4]),
+                         ("COMMENTAIRE", "Ana", "Relevé demandé à l'agence"))
+
+    def test_analyse_incrementale(self):
+        self.ajouter(*[virement(i) for i in range(1, 6)])
+        analyser(self.conn)
+        etat = lambda: self.conn.execute(
+            "SELECT derniere_transaction FROM etat_analyse").fetchone()[0]
+        self.assertEqual(etat(), 5)
+        # Sans nouvelle transaction, les règles ne sont pas relancées.
+        with mock.patch("moteur.appliquer_regles") as regles:
+            analyser(self.conn)
+        regles.assert_not_called()
+        # Une transaction sans rapport : les anciennes détections ne sont pas réexaminées.
+        self.ajouter(virement(50, 10, "C8", "C9"))
+        with mock.patch("moteur.signaler") as signaler:
+            analyser(self.conn)
+        signaler.assert_not_called()
+        self.assertEqual(etat(), 6)
 
     def test_recherche_par_compte(self):
         self.ajouter(*[virement(i) for i in range(1, 6)])
@@ -102,8 +161,7 @@ class TestDemo(Base):
         importer(self.conn, DEMO)
         analyser(self.conn)
         nombre = Counter(a[1] for a in lister_alertes(self.conn))
-        for type_ in ("compte_vide", "fractionnement", "compte_mule", "montant_inhabituel",
-                      "circuit"):
+        for type_ in REGLES:
             self.assertEqual(nombre[type_], 10, type_)
         with DEMO.open(encoding="utf-8", newline="") as f:
             fraudes = {i for i, x in enumerate(csv.DictReader(f), 1) if x["isFraud"] == "1"}
@@ -111,7 +169,7 @@ class TestDemo(Base):
             "SELECT transaction_id FROM alerte_transactions")}
         self.assertEqual(signalees - fraudes, set())  # aucune fausse alerte
         # Les scénarios injectés sont complets ; seules des fraudes PaySim peuvent manquer.
-        self.assertGreaterEqual(len(signalees), 235)
+        self.assertGreaterEqual(len(signalees), 347)
 
     def test_filtre_et_pages_en_sql(self):
         # Même résultat que filtrer puis découper en Python, sans tout charger.

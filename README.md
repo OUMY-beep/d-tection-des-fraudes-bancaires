@@ -1,6 +1,6 @@
 # PFA 2026 - Détection de fraude (PaySim)
 
-Application web qui importe des transactions, repère les cas suspects avec un modèle et cinq règles
+Application web qui importe des transactions, repère les cas suspects avec un modèle et sept règles
 temporelles et de graphe, puis les présente à un analyste sous forme d'alertes expliquées. Un
 assistant répond aux questions ; la décision reste humaine.
 
@@ -70,8 +70,8 @@ python graphiques_paysim.py   # graphiques/*.png
 python generer_demo.py        # donnees/demo_paysim.csv
 ```
 
-`donnees/demo_paysim.csv` contient 5 245 lignes : un échantillon de PaySim (4 900 normales,
-50 fraudes) et 295 lignes simulées. La colonne `scenario` donne l'origine de chaque ligne et
+`donnees/demo_paysim.csv` contient 5 477 lignes : un échantillon de PaySim (4 900 normales,
+50 fraudes) et 527 lignes simulées (70 cas, 10 par règle, avec leur historique). La colonne `scenario` donne l'origine de chaque ligne et
 `id_scenario` regroupe les opérations d'un même cas.
 
 | Scénario (10 cas chacun) | Description |
@@ -126,6 +126,8 @@ ouverture peut exécuter du code.
 **Limite :** dans PaySim, presque toutes les fraudes vident exactement le compte. Les modèles
 apprennent surtout cette règle : ils ne détectent ni le fractionnement, ni le montant
 inhabituel, ni le circuit parmi les scénarios injectés, et seulement le retrait final du compte mule.
+Le modèle retenu ne retrouve non plus aucune opération des cas de hausse d'activité et de nouveaux
+partenaires, ajoutés après l'entraînement.
 
 ## Règles de graphes et temporelles
 
@@ -141,8 +143,10 @@ python detecteurs.py
 | `compte_mule` | Graphe (convergence) | Au moins 4 émetteurs en 24 h, puis au moins 80 % des fonds ressortis |
 | `montant_inhabituel` | Temporelle | Plus de 10 fois la médiane du compte (5 opérations passées minimum) |
 | `circuit` | Graphe (cycle) | L'argent revient au départ en 24 h après 3 à 5 virements |
+| `hausse_activite` | Temporelle | Au moins 5 opérations en 24 h, soit 4 fois le rythme quotidien des 7 jours précédents |
+| `nouveaux_partenaires` | Graphe | Au moins 3 virements vers des comptes jamais payés en 24 h, 10 000 au total, après 5 opérations |
 
-Les 50 cas injectés (10 par scénario) sont retrouvés, sans détection en trop. Ce résultat vérifie
+Les 70 cas injectés (10 par scénario) sont retrouvés, sans détection en trop. Ce résultat vérifie
 que les règles fonctionnent, pas leur performance réelle : les seuils ont été choisis en
 connaissant les scénarios. Sur le premier million de lignes de PaySim, les détecteurs ne signalent
 rien, ni fausse alerte ni fraude : presque aucun compte n'y
@@ -154,7 +158,7 @@ rien, ni fausse alerte ni fraude : presque aucun compte n'y
 python detecter.py donnees/demo_paysim.csv
 ```
 
-Valide et importe le CSV, applique le modèle et les 5 règles, puis crée les alertes motivées dans
+Valide et importe le CSV, applique le modèle et les 7 règles, puis crée les alertes motivées dans
 `fraude.db`. Chaque motif donne les faits : comptes, montants et délais pour une règle, principales
 raisons de la décision pour le modèle. Relancer la commande ne duplique rien.
 
@@ -163,18 +167,27 @@ raisons de la décision pour le modèle. Relancer la commande ne duplique rien.
 ```powershell
 python scenarios_2_et_5.py                 # démonstration, dans une base temporaire
 python moteur.py analyser                  # note les transactions et crée les alertes
-python moteur.py alertes --statut NOUVELLE # liste par priorité (--compte pour un compte)
+python moteur.py alertes --statut A_TRAITER # liste par priorité (--compte pour un compte)
 python moteur.py historique 1              # journal d'une alerte
-python moteur.py traiter 1 CONFIRMEE --email analyste@exemple.ma   # demande le mot de passe
+python moteur.py traiter 1 EN_COURS --email analyste@exemple.ma    # demande le mot de passe
+python moteur.py traiter 1 CONFIRMEE --email analyste@exemple.ma --commentaire "..."
+python moteur.py traiter 1 CLOTUREE --email analyste@exemple.ma
+python moteur.py commenter 1 "Client appelé" --email analyste@exemple.ma
 ```
 
 - **Alerte :** un cas signalé par une règle, ou une transaction signalée par le modèle seul.
 - **Score (0 à 100) :** `100 x (1 - (1 - règle) x (1 - modèle))`. Poids des règles : compte vidé
-  et compte mule 0,80, circuit 0,70, fractionnement 0,60, montant inhabituel 0,50. Le modèle pèse
+  et compte mule 0,80, circuit 0,70, fractionnement et hausse d'activité 0,60, montant inhabituel
+  et nouveaux partenaires 0,50 (barème n° 2). Le modèle pèse
   0 sous son seuil, puis de 0,5 à 1. Le score donne une priorité, pas une probabilité.
 - **Nouvelle analyse :** un cas connu n'est pas répété ; s'il s'étend, l'alerte ouverte est
-  complétée. Si elle était déjà traitée, une nouvelle alerte est créée.
-- **Décision :** réservée à un analyste actif, définitive et inscrite dans l'historique.
+  complétée. Si elle était déjà traitée, une nouvelle alerte est créée. L'analyse est
+  incrémentale : seules les détections qui touchent une transaction arrivée depuis la dernière
+  analyse sont examinées (table `etat_analyse`).
+- **Statuts :** `NOUVELLE`, puis `EN_COURS` (prise en charge, facultative), puis `CONFIRMEE` ou
+  `REJETEE`, puis `CLOTUREE`. Une alerte clôturée garde sa décision (colonne `decision`).
+- **Décision :** réservée à un analyste actif, définitive et inscrite dans l'historique, comme la
+  prise en charge, la clôture et chaque observation ajoutée.
 
 Une base créée avant cette étape doit être recréée : `ouvrir_base` le signale.
 
